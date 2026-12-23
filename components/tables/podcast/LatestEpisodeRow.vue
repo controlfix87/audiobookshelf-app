@@ -35,7 +35,7 @@
           <svg v-else class="animate-spin" style="width: 22px; height: 22px" viewBox="0 0 24 24">
             <path fill="currentColor" d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
           </svg>
-          <p class="pl-2 pr-1 text-sm font-semibold">{{ timeRemaining }}</p>
+          <p class="ps-2 pe-1 text-sm font-semibold">{{ timeRemaining }}</p>
         </div>
 
         <!-- Read Status Button -->
