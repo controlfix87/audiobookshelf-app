@@ -1,4 +1,5 @@
 import { registerPlugin, Capacitor, WebPlugin } from '@capacitor/core'
+import { copyCustomHeaders } from '@/utils/customHeaders'
 
 /**
  * @typedef {Object} ServerConnectionConfig
@@ -10,6 +11,7 @@ import { registerPlugin, Capacitor, WebPlugin } from '@capacitor/core'
  * @property {string} userId
  * @property {string} username
  * @property {string} token
+ * @property {Object} [customHeaders] - Custom header name/value pairs for the server
  * @property {string} [refreshToken] - Only passed in when setting config, then stored in secure storage
  */
 
@@ -48,7 +50,7 @@ class AbsDatabaseWeb extends WebPlugin {
       ssc.userId = serverConnectionConfig.userId
       ssc.username = serverConnectionConfig.username
       ssc.version = serverConnectionConfig.version
-      ssc.customHeaders = serverConnectionConfig.customHeaders || {}
+      ssc.customHeaders = copyCustomHeaders(serverConnectionConfig.customHeaders) || {}
 
       if (serverConnectionConfig.refreshToken) {
         console.log('[AbsDatabase] Updating refresh token...')
@@ -67,7 +69,7 @@ class AbsDatabaseWeb extends WebPlugin {
         address: serverConnectionConfig.address,
         token: serverConnectionConfig.token,
         version: serverConnectionConfig.version,
-        customHeaders: serverConnectionConfig.customHeaders || {}
+        customHeaders: copyCustomHeaders(serverConnectionConfig.customHeaders) || {}
       }
 
       if (serverConnectionConfig.refreshToken) {

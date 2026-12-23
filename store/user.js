@@ -1,6 +1,7 @@
 import { Browser } from '@capacitor/browser'
 import { AbsLogger } from '@/plugins/capacitor'
-import { CapacitorHttp } from '@capacitor/core'
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { copyCustomHeaders, getMediaProxyPrefix, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
 
 export const state = () => ({
   user: null,
@@ -30,6 +31,15 @@ export const getters = {
   },
   getServerAddress: (state) => {
     return state.serverConnectionConfig?.address || null
+  },
+  // Address used by WebView requests (covers, images, ebooks). Custom headers can't be sent by the WebView, so the native media proxy is used instead
+  getServerMediaAddress: (state, getters) => {
+    const serverAddress = getters.getServerAddress
+    if (!serverAddress) return null
+    if (Capacitor.isNativePlatform() && hasCustomHeaders(state.serverConnectionConfig?.customHeaders)) {
+      return getMediaProxyPrefix()
+    }
+    return serverAddress
   },
   getServerConfigName: (state) => {
     return state.serverConnectionConfig?.name || null
@@ -178,10 +188,10 @@ export const actions = {
 
     const response = await CapacitorHttp.post({
       url: `${serverAddress}/auth/refresh`,
-      headers: {
+      headers: mergeHeaders(state.serverConnectionConfig?.customHeaders, {
         'Content-Type': 'application/json',
         'x-refresh-token': refreshToken
-      },
+      }),
       data: {}
     })
 
@@ -199,6 +209,7 @@ export const actions = {
     // Update the config with new tokens
     const updatedConfig = {
       ...state.serverConnectionConfig,
+      customHeaders: copyCustomHeaders(state.serverConnectionConfig?.customHeaders),
       token: userResponseData.user.accessToken,
       refreshToken: userResponseData.user.refreshToken
     }

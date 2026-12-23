@@ -39,6 +39,10 @@
           </div>
           <h2 class="text-lg leading-7 mb-2">{{ $strings.LabelServerAddress }}</h2>
           <ui-text-input v-model="serverConfig.address" :disabled="processing || !networkConnected || !!serverConfig.id" placeholder="http://55.55.55.55:13378" type="url" class="w-full h-10" />
+          <ui-btn type="button" :disabled="processing" class="w-full h-10 mt-2" @click="addCustomHeaders">
+            <span>{{ $strings.ButtonCustomHeaders }}</span>
+            <span v-if="customHeadersCount" class="ms-2 px-2 rounded-full bg-white bg-opacity-10 text-sm">{{ customHeadersCount }}</span>
+          </ui-btn>
           <div class="flex justify-end items-center mt-6">
             <ui-btn :disabled="processing || !networkConnected" type="submit" :padding-x="3" class="h-10">{{ networkConnected ? $strings.ButtonSubmit : $strings.MessageNoNetworkConnection }}</ui-btn>
           </div>
@@ -54,6 +58,10 @@
             <div class="flex-grow" />
             <span v-if="!serverConfig.id" class="material-symbols" style="font-size: 1.1rem" @click="editServerAddress">edit</span>
           </div>
+          <ui-btn type="button" :disabled="processing" class="w-full h-10 mt-2" @click="addCustomHeaders">
+            <span>{{ $strings.ButtonCustomHeaders }}</span>
+            <span v-if="customHeadersCount" class="ms-2 px-2 rounded-full bg-white bg-opacity-10 text-sm">{{ customHeadersCount }}</span>
+          </ui-btn>
           <div class="w-full h-px bg-fg/10 my-2" />
           <form v-if="isLocalAuthEnabled" @submit.prevent="submitAuth" class="pt-3">
             <ui-text-input v-model="serverConfig.username" :disabled="processing" :placeholder="$strings.LabelUsername" class="w-full mb-2 text-lg" />
@@ -95,6 +103,7 @@
 import { Browser } from '@capacitor/browser'
 import { CapacitorHttp } from '@capacitor/core'
 import { Dialog } from '@capacitor/dialog'
+import { copyCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
 
 // TODO: when backend ready. See validateLoginFormResponse()
 //const requiredServerVersion = '2.5.0'
@@ -128,6 +137,9 @@ export default {
   computed: {
     deviceData() {
       return this.$store.state.deviceData || {}
+    },
+    customHeadersCount() {
+      return Object.keys(this.serverConfig.customHeaders || {}).length
     },
     deviceSettings() {
       return this.deviceData.deviceSettings || {}
@@ -298,6 +310,7 @@ export default {
       try {
         const response = await CapacitorHttp.get({
           url: backendEndpoint,
+          headers: mergeHeaders(this.serverConfig.customHeaders),
           disableRedirects: true,
           webFetchExtra: {
             redirect: 'manual'
@@ -395,7 +408,8 @@ export default {
       try {
         // Returns the same user response payload as /login
         const response = await CapacitorHttp.get({
-          url: backendEndpoint
+          url: backendEndpoint,
+          headers: mergeHeaders(this.serverConfig.customHeaders)
         })
         // v2.26.0+ returns accessToken and refreshToken on user object
         if (!response.data?.user?.token && !response.data?.user?.accessToken) {
@@ -443,7 +457,8 @@ export default {
       this.serverConfig = {
         address: null,
         userId: null,
-        username: null
+        username: null,
+        customHeaders: null
       }
     },
     async connectToServer(config) {
@@ -451,10 +466,11 @@ export default {
       console.log('[ServerConnectForm] connectToServer', config.address)
       this.processing = true
       this.serverConfig = {
-        ...config
+        ...config,
+        customHeaders: copyCustomHeaders(config.customHeaders)
       }
       this.showForm = true
-      var success = await this.pingServerAddress(config.address)
+      var success = await this.pingServerAddress(config.address, this.serverConfig.customHeaders)
       this.processing = false
       console.log(`[ServerConnectForm] pingServer result ${success}`)
       if (!success) {
@@ -496,7 +512,8 @@ export default {
         this.serverConfig = {
           address: null,
           userId: null,
-          username: null
+          username: null,
+          customHeaders: null
         }
         this.password = null
         this.processing = false
@@ -507,19 +524,21 @@ export default {
     },
     async editServerConfig(serverConfig) {
       this.serverConfig = {
-        ...serverConfig
+        ...serverConfig,
+        customHeaders: copyCustomHeaders(serverConfig.customHeaders)
       }
 
-      if (await this.submit(true)) {
-        this.showForm = true
-      }
+      // Always show the form, even when the server refuses the request (e.g. a missing or wrong custom header), so the headers can be fixed
+      await this.submit(true)
+      this.showForm = true
     },
     async newServerConfigClick() {
       await this.$hapticsImpact()
       this.serverConfig = {
         address: '',
         userId: '',
-        username: ''
+        username: '',
+        customHeaders: null
       }
       this.showForm = true
       this.showAuth = false
@@ -567,7 +586,7 @@ export default {
     async getRequest(url, headers, connectTimeout = 6000) {
       const options = {
         url,
-        headers,
+        headers: { ...headers },
         connectTimeout
       }
       try {
@@ -615,7 +634,7 @@ export default {
      *    HttpResponse.data is {isInit:boolean, language:string, authMethods:string[]}>
      */
     async getServerAddressStatus(address) {
-      return this.getRequest(`${address}/status`)
+      return this.getRequest(`${address}/status`, mergeHeaders(this.serverConfig.customHeaders))
     },
     pingServerAddress(address, customHeaders) {
       return this.getRequest(`${address}/ping`, customHeaders)
@@ -634,11 +653,8 @@ export default {
         })
     },
     requestServerLogin() {
-      const headers = {
-        // Tells the Abs server to return the refresh token
-        'x-return-tokens': 'true',
-        ...(this.serverConfig.customHeaders || {})
-      }
+      // Tells the Abs server to return the refresh token
+      const headers = mergeHeaders(this.serverConfig.customHeaders, { 'x-return-tokens': 'true' })
       return this.postRequest(`${this.serverConfig.address}/login`, { username: this.serverConfig.username, password: this.password || '' }, headers, 20000)
         .then((data) => {
           if (!data.user) {
@@ -901,7 +917,7 @@ export default {
       this.$store.commit('user/setAccessToken', serverConnectionConfig.token)
       this.$store.commit('user/setServerConnectionConfig', serverConnectionConfig)
 
-      this.$socket.connect(this.serverConfig.address, this.serverConfig.token)
+      this.$socket.connect(this.serverConfig.address, this.serverConfig.token, this.serverConfig.customHeaders)
       this.$router.replace('/bookshelf')
     },
     async authenticateToken() {
@@ -953,7 +969,7 @@ export default {
         // Handle force re-login for servers using new JWT auth but still using an old token OR refresh token failed
         const _serverConfig = this.serverConnectionConfigs.find((scc) => scc.id === this.$route.query.serverConnectionConfigId)
         if (_serverConfig) {
-          this.serverConfig = { ..._serverConfig }
+          this.serverConfig = { ..._serverConfig, customHeaders: copyCustomHeaders(_serverConfig.customHeaders) }
           this.setForceRelogin(this.$route.query.error)
           return
         } else {
@@ -962,7 +978,7 @@ export default {
       }
 
       if (this.lastServerConnectionConfig) {
-        console.log('[ServerConnectForm] init with lastServerConnectionConfig', this.lastServerConnectionConfig)
+        console.log('[ServerConnectForm] init with lastServerConnectionConfig', this.lastServerConnectionConfig?.id)
         this.connectToServer(this.lastServerConnectionConfig)
       } else {
         this.showForm = !this.serverConnectionConfigs.length
