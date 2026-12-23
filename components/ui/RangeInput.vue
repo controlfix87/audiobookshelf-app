@@ -2,7 +2,7 @@
   <div class="inline-flex" dir="ltr">
     <input v-model="input" type="range" :min="min" :max="max" :step="step" :style="{ width: inputWidth }" />
 
-    <p class="text-xs ml-2">{{ input }}%</p>
+    <p class="text-xs ms-2">{{ input }}%</p>
   </div>
 </template>
 
