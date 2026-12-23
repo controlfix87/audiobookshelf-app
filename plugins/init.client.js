@@ -66,8 +66,8 @@ Vue.prototype.$addDaysToDate = (jsdate, daysToAdd) => {
   if (!date || !isDate(date)) return null
   return date
 }
-// Keeps left to right text like "5 min" in order when it is shown inside right to left text
-const isolateLtr = (text) => (document.documentElement.dir === 'rtl' ? `\u2066${text}\u2069` : text)
+// Keeps text like "29.64 KB" in order when it is shown inside right to left text
+const isolateText = (text) => (document.documentElement.dir === 'rtl' ? `\u2068${text}\u2069` : text)
 
 Vue.prototype.$bytesPretty = (bytes, decimals = 2) => {
   if (isNaN(bytes) || bytes === null) return 'Invalid Bytes'
@@ -78,23 +78,26 @@ Vue.prototype.$bytesPretty = (bytes, decimals = 2) => {
   const dm = decimals < 0 ? 0 : decimals
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return isolateLtr(parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i])
+  return isolateText(parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i])
 }
 
 Vue.prototype.$elapsedPretty = (seconds, useFullNames = false) => {
   if (seconds < 60) {
-    return isolateLtr(`${Math.floor(seconds)} sec${useFullNames ? 'onds' : ''}`)
+    return isolateText(useFullNames ? `${Math.floor(seconds)} seconds` : Vue.prototype.$getString('UnitSeconds', [Math.floor(seconds)]))
   }
   var minutes = Math.floor(seconds / 60)
   if (minutes < 70) {
-    return isolateLtr(`${minutes} min${useFullNames ? `ute${minutes === 1 ? '' : 's'}` : ''}`)
+    return isolateText(useFullNames ? `${minutes} minute${minutes === 1 ? '' : 's'}` : Vue.prototype.$getString('UnitMinutes', [minutes]))
   }
   var hours = Math.floor(minutes / 60)
   minutes -= hours * 60
   if (!minutes) {
-    return isolateLtr(`${hours} ${useFullNames ? 'hours' : 'hr'}`)
+    return isolateText(useFullNames ? `${hours} hours` : Vue.prototype.$getString('UnitHours', [hours]))
   }
-  return isolateLtr(`${hours} ${useFullNames ? `hour${hours === 1 ? '' : 's'}` : 'hr'} ${minutes} ${useFullNames ? `minute${minutes === 1 ? '' : 's'}` : 'min'}`)
+  if (useFullNames) {
+    return isolateText(`${hours} hour${hours === 1 ? '' : 's'} ${minutes} minute${minutes === 1 ? '' : 's'}`)
+  }
+  return isolateText(`${Vue.prototype.$getString('UnitHours', [hours])} ${Vue.prototype.$getString('UnitMinutes', [minutes])}`)
 }
 
 Vue.prototype.$elapsedPrettyExtended = (seconds, useDays = true, showSeconds = true) => {
@@ -118,11 +121,11 @@ Vue.prototype.$elapsedPrettyExtended = (seconds, useDays = true, showSeconds = t
   }
 
   const strs = []
-  if (days) strs.push(`${days}d`)
-  if (hours) strs.push(`${hours}h`)
-  if (minutes) strs.push(`${minutes}m`)
-  if (seconds && showSeconds) strs.push(`${seconds}s`)
-  return isolateLtr(strs.join(' '))
+  if (days) strs.push(Vue.prototype.$getString('UnitDaysShort', [days]))
+  if (hours) strs.push(Vue.prototype.$getString('UnitHoursShort', [hours]))
+  if (minutes) strs.push(Vue.prototype.$getString('UnitMinutesShort', [minutes]))
+  if (seconds && showSeconds) strs.push(Vue.prototype.$getString('UnitSecondsShort', [seconds]))
+  return isolateText(strs.join(' '))
 }
 
 Vue.prototype.$secondsToTimestamp = (seconds) => {

@@ -22,7 +22,7 @@
             <ui-btn @click="decreaseManualTimeout" class="w-9 h-9" :padding-x="0" small style="max-width: 36px">
               <span class="material-symbols">remove</span>
             </ui-btn>
-            <p dir="ltr" class="text-2xl font-mono text-center">{{ manualTimeoutMin }} min</p>
+            <p dir="auto" class="text-2xl font-mono text-center">{{ $getString('UnitMinutes', [manualTimeoutMin]) }}</p>
             <ui-btn @click="increaseManualTimeout" class="w-9 h-9" :padding-x="0" small style="max-width: 36px">
               <span class="material-symbols">add</span>
             </ui-btn>
@@ -33,7 +33,7 @@
           <template v-for="timeout in timeouts">
             <li :key="timeout" class="text-gray-50 select-none relative py-4 cursor-pointer hover:bg-black-400" role="option" @click="clickedOption(timeout)">
               <div class="flex items-center justify-center">
-                <span dir="ltr" class="font-normal block truncate text-lg">{{ timeout }} min</span>
+                <span dir="auto" class="font-normal block truncate text-lg">{{ $getString('UnitMinutes', [timeout]) }}</span>
               </div>
             </li>
           </template>

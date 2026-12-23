@@ -168,7 +168,7 @@ export default {
       if (!this.itemProgressPercent) return this.$elapsedPretty(this.episode.duration)
       if (this.userIsFinished) return 'Finished'
       var remaining = Math.floor(this.itemProgress.duration - this.itemProgress.currentTime)
-      return `${this.$elapsedPretty(remaining)} left`
+      return this.$getString('LabelTimeRemaining', [this.$elapsedPretty(remaining)])
     },
     publishedAt() {
       return this.episode.publishedAt
