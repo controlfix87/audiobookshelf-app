@@ -388,6 +388,11 @@
   "ToastRSSFeedCloseFailed": "סגירת ערוץ ה-RSS נכשלה",
   "ToastRSSFeedCloseSuccess": "ערוץ ה-RSS נסגר בהצלחה",
   "ToastStreamingNotAllowedOnCellular": "הזרמה אינה מותרת באמצעות נתונים סלולריים",
-  "UnitMinutesShort": "{0} דק'",
-  "UnitSecondsShort": "{0} שנ'"
+  "UnitDaysShort": "{0} ימ",
+  "UnitHours": "{0} שע",
+  "UnitHoursShort": "{0} שע",
+  "UnitMinutes": "{0} דק",
+  "UnitMinutesShort": "{0} דק",
+  "UnitSeconds": "{0} שנ",
+  "UnitSecondsShort": "{0} שנ"
 }

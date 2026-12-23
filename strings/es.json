@@ -388,6 +388,11 @@
   "ToastRSSFeedCloseFailed": "Error al cerrar el suministro RSS",
   "ToastRSSFeedCloseSuccess": "Suministro RSS cerrado",
   "ToastStreamingNotAllowedOnCellular": "El streaming no está permitido con datos móviles",
+  "UnitDaysShort": "{0}d",
+  "UnitHours": "{0} h",
+  "UnitHoursShort": "{0}h",
+  "UnitMinutes": "{0} min",
   "UnitMinutesShort": "{0}m",
+  "UnitSeconds": "{0} s",
   "UnitSecondsShort": "{0}s"
 }

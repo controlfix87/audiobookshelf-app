@@ -388,6 +388,11 @@
   "ToastRSSFeedCloseFailed": "Не удалось закрыть RSS-ленту",
   "ToastRSSFeedCloseSuccess": "RSS-лента закрыта",
   "ToastStreamingNotAllowedOnCellular": "Потоковая передача данных по сотовой сети запрещена",
+  "UnitDaysShort": "{0}д",
+  "UnitHours": "{0} ч",
+  "UnitHoursShort": "{0}ч",
+  "UnitMinutes": "{0} мин",
   "UnitMinutesShort": "{0}м",
+  "UnitSeconds": "{0} сек",
   "UnitSecondsShort": "{0}с"
 }
