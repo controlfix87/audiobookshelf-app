@@ -13,7 +13,7 @@
     <transition name="slide">
       <table class="text-xs tracksTable" v-show="expanded">
         <tr>
-          <th class="text-left">{{ $strings.LabelTitle }}</th>
+          <th class="text-start">{{ $strings.LabelTitle }}</th>
           <th class="text-center w-16">{{ $strings.LabelStart }}</th>
           <th class="text-center w-16">{{ $strings.LabelDuration }}</th>
         </tr>
