@@ -162,6 +162,12 @@ class AbsDatabase : Plugin() {
           shouldSave = true
         }
 
+        // Older saved configs have no customHeaders; the payload carries the current value
+        if (serverConnectionConfig?.customHeaders != serverConfigPayload.customHeaders) {
+          serverConnectionConfig?.customHeaders = serverConfigPayload.customHeaders
+          shouldSave = true
+        }
+
         // Update refresh token if provided
         if (!refreshToken.isNullOrEmpty()) {
           val stored = secureStorage.storeRefreshToken(serverConnectionConfig!!.id, refreshToken)

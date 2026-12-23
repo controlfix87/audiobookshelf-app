@@ -40,6 +40,7 @@ import com.audiobookshelf.app.media.getUriToAbsIconDrawable
 import com.audiobookshelf.app.media.getUriToDrawable
 import com.audiobookshelf.app.plugins.AbsLogger
 import com.audiobookshelf.app.server.ApiHandler
+import com.audiobookshelf.app.server.CustomHeaders
 import com.google.android.exoplayer2.*
 import com.google.android.exoplayer2.audio.AudioAttributes
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector
@@ -47,6 +48,7 @@ import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector.Cust
 import com.google.android.exoplayer2.ext.mediasession.TimelineQueueNavigator
 import com.google.android.exoplayer2.extractor.DefaultExtractorsFactory
 import com.google.android.exoplayer2.extractor.mp3.Mp3Extractor
+import com.google.android.exoplayer2.source.DefaultMediaSourceFactory
 import com.google.android.exoplayer2.source.MediaSource
 import com.google.android.exoplayer2.source.ProgressiveMediaSource
 import com.google.android.exoplayer2.source.hls.HlsMediaSource
@@ -108,6 +110,9 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
   lateinit var apiHandler: ApiHandler
 
   lateinit var mPlayer: ExoPlayer
+
+  // Shared with the player's media source factory so tracks added later (addMediaItems) get the same headers
+  private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
   lateinit var currentPlayer: Player
   var castPlayer: CastPlayer? = null
 
@@ -398,6 +403,7 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
 
     mPlayer =
             ExoPlayer.Builder(this)
+                    .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpDataSourceFactory)))
                     .setLoadControl(customLoadControl)
                     .setSeekBackIncrementMs(deviceSettings.jumpBackwardsTimeMs)
                     .setSeekForwardIncrementMs(deviceSettings.jumpForwardTimeMs)
@@ -513,8 +519,6 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
                         .createMediaSource(mediaItems[0])
       } else if (!playbackSession.isHLS) {
         AbsLogger.info("PlayerNotificationService", "preparePlayer: Direct playing item ${currentPlaybackSession?.mediaItemId}.")
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
-
         val extractorsFactory = DefaultExtractorsFactory()
         extractorsFactory.setConstantBitrateSeekingEnabled(true)
 
@@ -524,18 +528,18 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
           extractorsFactory.setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
         }
 
-        dataSourceFactory.setUserAgent(channelId)
+        httpDataSourceFactory.setUserAgent(channelId)
+        httpDataSourceFactory.setDefaultRequestProperties(CustomHeaders.valid(DeviceManager.serverConnectionConfig))
         mediaSource =
-                ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory)
+                ProgressiveMediaSource.Factory(httpDataSourceFactory, extractorsFactory)
                         .createMediaSource(mediaItems[0])
       } else {
         AbsLogger.info("PlayerNotificationService", "preparePlayer: Playing HLS stream of item ${currentPlaybackSession?.mediaItemId}.")
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
-        dataSourceFactory.setUserAgent(channelId)
-        dataSourceFactory.setDefaultRequestProperties(
-                hashMapOf("Authorization" to "Bearer ${DeviceManager.token}")
-        )
-        mediaSource = HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItems[0])
+        httpDataSourceFactory.setUserAgent(channelId)
+        // The app's own Authorization wins over a custom header with the same name
+        val hlsHeaders = CustomHeaders.valid(DeviceManager.serverConnectionConfig).filterKeys { !it.equals("Authorization", ignoreCase = true) }
+        httpDataSourceFactory.setDefaultRequestProperties(hlsHeaders + ("Authorization" to "Bearer ${DeviceManager.token}"))
+        mediaSource = HlsMediaSource.Factory(httpDataSourceFactory).createMediaSource(mediaItems[0])
       }
       mPlayer.setMediaSource(mediaSource)
 
