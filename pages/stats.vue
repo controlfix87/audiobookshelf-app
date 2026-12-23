@@ -45,7 +45,7 @@
                 <p class="text-sm text-fg truncate">{{ item.mediaMetadata ? item.mediaMetadata.title : '' }}</p>
                 <p class="text-xs text-fg-muted">{{ $dateDistanceFromNow(item.updatedAt) }}</p>
               </div>
-              <div class="w-16 min-w-16 text-right">
+              <div class="w-16 min-w-16 text-end">
                 <p class="text-xs font-bold">{{ $elapsedPretty(item.timeListening) }}</p>
               </div>
             </div>

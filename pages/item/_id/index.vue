@@ -5,7 +5,7 @@
   <div v-else id="item-page" class="w-full h-full overflow-y-auto overflow-x-hidden relative bg-bg">
     <!-- cover -->
     <div class="w-full flex justify-center relative">
-      <div style="width: 0; transform: translateX(-50vw); overflow: visible">
+      <div dir="ltr" style="width: 0; transform: translateX(-50vw); overflow: visible">
         <div style="width: 150vw; overflow: hidden">
           <div id="coverBg" style="filter: blur(5vw)">
             <covers-book-cover :library-item="libraryItem" :width="coverWidth" :book-cover-aspect-ratio="bookCoverAspectRatio" @imageLoaded="coverImageLoaded" />
@@ -20,9 +20,9 @@
 
     <div class="relative">
       <!-- background gradient -->
-      <div id="item-page-bg-gradient" class="absolute top-0 left-0 w-full pointer-events-none z-0" :style="{ opacity: coverRgb ? 1 : 0 }">
+      <div id="item-page-bg-gradient" class="absolute top-0 start-0 w-full pointer-events-none z-0" :style="{ opacity: coverRgb ? 1 : 0 }">
         <div class="w-full h-full" :style="{ backgroundColor: coverRgb }" />
-        <div class="w-full h-full absolute top-0 left-0" style="background: var(--gradient-item-page)" />
+        <div class="w-full h-full absolute top-0 start-0" style="background: var(--gradient-item-page)" />
       </div>
 
       <div class="relative z-10 px-3 py-4">
@@ -163,7 +163,7 @@
 
     <modals-fullscreen-cover v-model="showFullscreenCover" :library-item="libraryItem" />
 
-    <div v-show="processing" class="fixed top-0 left-0 w-screen h-screen flex items-center justify-center bg-black/50 z-50">
+    <div v-show="processing" class="fixed top-0 start-0 w-screen h-screen flex items-center justify-center bg-black/50 z-50">
       <ui-loading-indicator />
     </div>
   </div>
