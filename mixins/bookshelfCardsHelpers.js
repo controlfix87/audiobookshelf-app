@@ -41,6 +41,9 @@ export default {
 
       var marginShiftLeft = this.showBookshelfListView ? 0 : 12
       var shelfOffsetX = row * this.totalEntityCardWidth + this.bookshelfMarginLeft + marginShiftLeft
+      // RTL: mirror the card across the shelf width so the first book sits on the right.
+      // Same centred block (bookshelfMarginLeft), so partial rows stay at the block edge as in LTR.
+      if (document.documentElement.dir === 'rtl') shelfOffsetX = this.bookshelfWidth - shelfOffsetX - this.entityWidth
 
       var ComponentClass = this.getComponentClass()
       var props = {
