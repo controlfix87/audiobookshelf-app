@@ -20,7 +20,7 @@
           </div>
           <div dir="ltr" class="flex my-2 justify-between">
             <ui-btn @click="decreaseManualTimeout" class="w-9 h-9" :padding-x="0" small style="max-width: 36px"><span class="material-symbols">remove</span></ui-btn>
-            <p class="text-2xl font-mono text-center">{{ manualTimeoutMin }} min</p>
+            <p dir="ltr" class="text-2xl font-mono text-center">{{ manualTimeoutMin }} min</p>
             <ui-btn @click="increaseManualTimeout" class="w-9 h-9" :padding-x="0" small style="max-width: 36px"><span class="material-symbols">add</span></ui-btn>
           </div>
           <ui-btn @click="clickedOption(manualTimeoutMin)" class="w-full">{{ $strings.ButtonSetTimer }}</ui-btn>
@@ -29,7 +29,7 @@
           <template v-for="timeout in timeouts">
             <li :key="timeout" class="text-fg select-none relative py-4" role="option" @click="clickedOption(timeout)">
               <div class="flex items-center justify-center">
-                <span class="font-normal block truncate text-lg">{{ timeout }} min</span>
+                <span dir="ltr" class="font-normal block truncate text-lg">{{ timeout }} min</span>
               </div>
             </li>
           </template>

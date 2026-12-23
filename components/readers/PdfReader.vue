@@ -20,7 +20,7 @@
 
     <div class="fixed start-0 h-8 w-full bg-bg px-4 flex items-center text-fg-muted" :style="{ bottom: isPlayerOpen ? '120px' : '0px' }">
       <div class="flex-grow" />
-      <p class="text-xs">{{ page }} / {{ numPages }}</p>
+      <p dir="ltr" class="text-xs">{{ page }} / {{ numPages }}</p>
     </div>
   </div>
 </template>

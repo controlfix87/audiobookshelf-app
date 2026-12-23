@@ -30,7 +30,7 @@
       </div>
     </div>
     <div class="flex flex-col md:flex-row overflow-hidden max-w-full">
-      <stats-daily-listening-chart :listening-stats="listeningStats" class="lg:scale-100 transform scale-90 px-0" />
+      <stats-daily-listening-chart :listening-stats="listeningStats" class="lg:scale-100 transform scale-90 rtl:origin-[75%] px-0" />
       <div class="w-80 my-6 mx-auto">
         <div class="flex mb-4 items-center">
           <h1 class="text-2xl">{{ $strings.HeaderStatsRecentSessions }}</h1>

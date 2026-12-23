@@ -11,7 +11,7 @@
       <template v-for="folder in localFolders">
         <nuxt-link :to="`/localMedia/folders/${folder.id}`" :key="folder.id" class="flex items-center px-2 py-4 bg-primary rounded-md border-bg mb-1">
           <span class="material-symbols fill text-xl text-yellow-400">folder</span>
-          <p dir="auto" class="ms-2">{{ folder.name }}</p>
+          <p class="ms-2"><bdi>{{ folder.name }}</bdi></p>
           <div class="flex-grow" />
           <p class="text-sm italic text-fg-muted px-3 capitalize">{{ folder.mediaType }}s</p>
           <span class="material-symbols rtl:-scale-x-100 text-xl text-fg-muted">arrow_right</span>
