@@ -402,11 +402,11 @@ export default {
     sleepTimerLengthOption() {
       if (!this.settings.sleepTimerLength) return this.$strings.LabelEndOfChapter
       const minutes = Number(this.settings.sleepTimerLength) / 1000 / 60
-      return `${minutes} min`
+      return this.$getString('UnitMinutes', [minutes])
     },
     autoSleepTimerRewindLengthOption() {
       const minutes = Number(this.settings.autoSleepTimerAutoRewindTime) / 1000 / 60
-      return `${minutes} min`
+      return this.$getString('UnitMinutes', [minutes])
     },
     downloadUsingCellularOption() {
       const item = this.downloadUsingCellularItems.find((i) => i.value === this.settings.downloadUsingCellular)
