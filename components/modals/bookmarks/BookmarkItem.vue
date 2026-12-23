@@ -3,7 +3,7 @@
     <div class="flex-grow overflow-hidden px-2">
       <div class="flex items-center mb-0.5">
         <i class="material-symbols text-lg pe-1 -mb-1" :class="{ 'text-success fill': highlight, 'text-fg-muted': !highlight }">bookmark</i>
-        <p dir="auto" class="truncate text-sm">
+        <p dir="auto" class="text-left rtl:text-right truncate text-sm">
           {{ bookmark.title }}
         </p>
       </div>

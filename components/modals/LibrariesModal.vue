@@ -14,7 +14,7 @@
               <div v-show="currentLibraryId === library.id" class="absolute top-0 start-0 w-0.5 bg-warning h-full" />
               <div class="flex items-center px-3">
                 <ui-library-icon :icon="library.icon" />
-                <span dir="auto" class="font-normal block truncate text-lg ms-4">{{ library.name }}</span>
+                <span class="font-normal block truncate text-lg ms-4"><bdi>{{ library.name }}</bdi></span>
               </div>
             </li>
           </template>

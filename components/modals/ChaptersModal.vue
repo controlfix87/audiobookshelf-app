@@ -22,7 +22,7 @@
         <ul class="h-full w-full" role="listbox" aria-labelledby="listbox-label">
           <li v-for="chapter in chapters" :key="chapter.id" :id="`chapter-row-${chapter.id}`" class="text-fg select-none relative cursor-pointer" :class="currentChapterId === chapter.id ? 'bg-primary bg-opacity-80' : ''" role="option" @click="clickedOption(chapter)">
             <div class="grid grid-cols-[1fr_auto_auto] gap-2 px-3 py-3 items-start">
-              <p dir="auto" class="font-normal line-clamp-2 text-sm text-fg/80">{{ chapter.title }}</p>
+              <p dir="auto" class="text-left rtl:text-right font-normal line-clamp-2 text-sm text-fg/80">{{ chapter.title }}</p>
               <div class="text-end" style="min-width: 60px">
                 <span dir="ltr" class="font-mono text-fg-muted text-sm" style="letter-spacing: -0.5px">{{ $secondsToTimestamp(chapter.start / _playbackRate) }}</span>
               </div>

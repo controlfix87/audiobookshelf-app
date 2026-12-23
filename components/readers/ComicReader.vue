@@ -25,7 +25,7 @@
 
     <div class="fixed start-0 h-8 w-full bg-bg px-4 flex items-center text-fg-muted transition-transform" :class="showingToolbar ? 'translate-y-0' : isPlayerOpen ? 'translate-y-[120px]' : 'translate-y-32'" :style="{ bottom: isPlayerOpen ? '120px' : '0px' }">
       <div class="flex-grow" />
-      <p class="text-xs">{{ page }} / {{ numPages }}</p>
+      <p dir="ltr" class="text-xs">{{ page }} / {{ numPages }}</p>
     </div>
 
     <modals-dialog v-model="showPageMenu" :items="pageItems" :selected="page" :width="360" item-padding-y="8px" @action="setPage" />
