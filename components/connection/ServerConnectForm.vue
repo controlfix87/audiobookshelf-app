@@ -103,7 +103,7 @@
 import { Browser } from '@capacitor/browser'
 import { CapacitorHttp } from '@capacitor/core'
 import { Dialog } from '@capacitor/dialog'
-import { copyCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
+import { copyCustomHeaders, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
 
 // TODO: when backend ready. See validateLoginFormResponse()
 //const requiredServerVersion = '2.5.0'
@@ -690,7 +690,8 @@ export default {
       try {
         console.log('[ServerConnectForm] submit tryServerUrl: ' + this.serverConfig.address)
         // Try the server URL. If it fails and the protocol was not provided, try with http instead of https
-        const statusData = await this.tryServerUrl(this.serverConfig.address, !protocolProvided)
+        // No automatic http retry with custom headers, it would send their values unencrypted
+        const statusData = await this.tryServerUrl(this.serverConfig.address, !protocolProvided && !hasCustomHeaders(this.serverConfig.customHeaders))
         if (this.validateLoginFormResponse(statusData, this.serverConfig.address, protocolProvided)) {
           this.showAuth = true
           this.authMethods = statusData.data.authMethods || []

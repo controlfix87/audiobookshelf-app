@@ -33,8 +33,9 @@ class ServerMediaProxyClient(bridge: Bridge) : BridgeWebViewClient(bridge) {
 object ServerMediaProxy {
   const val PREFIX = "/_abs_server_"
   private const val TAG = "ServerMediaProxy"
-  private val FORWARDED_REQUEST_HEADERS = listOf("Range", "Accept")
-  private val KEPT_RESPONSE_HEADERS = listOf("Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control", "ETag")
+  // The WebView applies a Range request to an intercepted stream itself, so the proxy always serves the whole file.
+  private val FORWARDED_REQUEST_HEADERS = listOf("Accept")
+  private val KEPT_RESPONSE_HEADERS = listOf("Content-Length", "Cache-Control", "ETag")
 
   // One client for all proxied requests. The interceptor adds custom headers only on the server address,
   // and OkHttp drops Authorization when a redirect goes to another host.
@@ -61,7 +62,13 @@ object ServerMediaProxy {
       for (name in FORWARDED_REQUEST_HEADERS) {
         requestHeaders.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.let { builder.header(name, it.value) }
       }
-      toWebResponse(client.newCall(builder.build()).execute())
+      val response = client.newCall(builder.build()).execute()
+      try {
+        toWebResponse(response)
+      } catch (e: Exception) {
+        response.close()
+        throw e
+      }
     } catch (e: Exception) {
       Log.w(TAG, "Server media request failed: ${e.javaClass.simpleName}")
       plain(502, "Bad Gateway")
