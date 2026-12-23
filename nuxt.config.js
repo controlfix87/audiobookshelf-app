@@ -43,7 +43,13 @@ export default {
       postcssOptions: {
         plugins: {
           tailwindcss: {},
-          autoprefixer: {}
+          autoprefixer: {},
+          // Keep logical properties, otherwise they are compiled to left/right and don't follow the document direction
+          'postcss-preset-env': {
+            features: {
+              'logical-properties-and-values': false
+            }
+          }
         }
       }
     },
