@@ -1,3 +1,15 @@
+/**
+ * First letter of the text decides its direction: Hebrew, Arabic, Persian (RTL) or Latin/other (LTR)
+ *
+ * @param {string} text
+ * @returns {'rtl' | 'ltr' | null} null when the text has no letters
+ */
+function getTextDirection(text) {
+  const firstLetter = /[A-Za-z\u00C0-\u024F\u0400-\u04FF\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(text || '')
+  if (!firstLetter) return null
+  return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(firstLetter[0]) ? 'rtl' : 'ltr'
+}
+
 class WrappingMarquee {
   #scrollDelay = 2000
   #scrollSpeed = 30
@@ -12,6 +24,8 @@ class WrappingMarquee {
 
     this.innerText = ''
     this.isScrolling = false
+    // true when the text reads right to left: it scrolls right and fades on the left
+    this.isRtl = false
 
     /** @type {NodeJS.Timeout} */
     this.timer = null
@@ -26,7 +40,8 @@ class WrappingMarquee {
    */
   setMask(showLeft) {
     if (!this.el) return
-    this.el.style.maskImage = showLeft ? 'linear-gradient(90deg, transparent 0%, #fff 10%, #000 90%, transparent)' : 'linear-gradient(90deg, #000 90%, transparent)'
+    const angle = this.isRtl ? 270 : 90
+    this.el.style.maskImage = showLeft ? `linear-gradient(${angle}deg, transparent 0%, #fff 10%, #000 90%, transparent)` : `linear-gradient(${angle}deg, #000 90%, transparent)`
   }
 
   startScroll() {
@@ -56,7 +71,9 @@ class WrappingMarquee {
 
       if (this.isScrolling && previousTimeStamp !== timeStamp) {
         const amountToMove = Math.min((elapsed / scrollDuration) * totalScrollAmount, totalScrollAmount)
-        this.pEl.style.transform = `translateX(-${amountToMove}px)`
+        // RTL text overflows to the left, so it scrolls right to reveal its end
+        const offsetX = this.isRtl ? amountToMove : -amountToMove
+        this.pEl.style.transform = `translateX(${offsetX}px)`
         if (amountToMove === totalScrollAmount) done = true
         if (amountToMove > textScrollAmount) this.setMask(false)
       }
@@ -108,10 +125,21 @@ class WrappingMarquee {
     this.pEl.innerText = innerText
     this.pEl.style.transform = 'translateX(0px)'
 
+    // In an RTL page each text starts at its own start edge, so LTR text (e.g. an English title)
+    // is set LTR before measuring. The element's direction also decides the overflow side.
+    // Set on the wrapper, not the text, so the overflow stays inside the measured scroll area.
+    this.el.removeAttribute('dir')
+    const textDirection = document.documentElement.dir === 'rtl' ? getTextDirection(innerText) : null
+    if (textDirection) this.el.dir = textDirection
+
     if (this.el.scrollWidth > this.el.clientWidth) {
+      this.isRtl = getComputedStyle(this.el).direction === 'rtl'
       this.setMask(false)
       this.startTimer()
     } else {
+      // fits: keep the page direction so the title is aligned like the rest of the layout
+      this.el.removeAttribute('dir')
+      this.isRtl = false
       this.el.style.maskImage = ''
     }
   }

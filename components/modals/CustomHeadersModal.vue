@@ -1,7 +1,7 @@
 <template>
   <modals-modal v-model="show" :width="'90%'" :max-width="'420px'" height="100%">
     <template #outer>
-      <div class="absolute top-5 left-4 z-40">
+      <div class="absolute top-5 start-4 z-40">
         <p class="text-white text-2xl truncate">{{ $strings.HeaderCustomHeaders }}</p>
       </div>
     </template>
@@ -9,7 +9,7 @@
       <div ref="container" class="w-full rounded-lg bg-primary border border-white border-opacity-20 overflow-y-auto overflow-x-hidden" style="max-height: 80vh" @click.stop>
         <div class="w-full h-full p-4" v-if="showAddHeader">
           <div class="mb-4">
-            <ui-icon-btn icon="arrow_back" borderless @click="closeForm" />
+            <ui-icon-btn icon="arrow_back" borderless class="rtl:-scale-x-100" @click="closeForm" />
           </div>
           <form @submit.prevent="submitForm">
             <ui-text-input-with-label v-model="newHeaderKey" :label="$strings.LabelName" dir="ltr" class="mb-2" />

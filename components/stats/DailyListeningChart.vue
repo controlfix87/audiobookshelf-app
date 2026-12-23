@@ -1,7 +1,7 @@
 <template>
   <div class="w-96 my-6 mx-auto">
     <h1 class="text-2xl mb-4">{{ $strings.HeaderStatsMinutesListeningChart }}</h1>
-    <div class="relative w-96 h-72">
+    <div class="relative w-96 h-72" dir="ltr">
       <div class="absolute top-0 left-0">
         <template v-for="lbl in yAxisLabels">
           <div :key="lbl" :style="{ height: lineSpacing + 'px' }" class="flex items-center justify-end">
