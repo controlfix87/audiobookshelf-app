@@ -14,7 +14,7 @@
       <div class="w-full" v-show="showTracks">
         <table class="text-xs tracksTable">
           <tr>
-            <th class="text-left">{{ $strings.LabelFilename }}</th>
+            <th class="text-start">{{ $strings.LabelFilename }}</th>
             <th class="text-center w-16">{{ $strings.LabelDuration }}</th>
           </tr>
           <template v-for="track in tracks">
