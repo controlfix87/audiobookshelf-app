@@ -5,7 +5,7 @@ export const IOS_MEDIA_PROXY_PREFIX = 'abs-server://localhost'
 export const ANDROID_MEDIA_PROXY_PATH = '/_abs_server_'
 
 // Headers the app sets itself or that must never be sent as custom headers (case-insensitive). Cookie is allowed.
-export const RESERVED_HEADER_NAMES = ['authorization', 'host', 'content-length', 'content-type', 'range', 'connection', 'transfer-encoding', 'x-refresh-token']
+export const RESERVED_HEADER_NAMES = ['authorization', 'host', 'content-length', 'content-type', 'range', 'connection', 'transfer-encoding', 'x-refresh-token', 'user-agent', 'accept-encoding']
 
 const HTTP_TOKEN_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const PRINTABLE_ASCII_REGEX = /^[\x20-\x7E]+$/

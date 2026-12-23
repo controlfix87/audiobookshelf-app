@@ -59,7 +59,7 @@ class DbService {
 
   getLocalFolder(folderId) {
     return AbsDatabase.getLocalFolder({ folderId }).then((data) => {
-      console.log('Got local folder', data?.id)
+      console.log('Got local folder', JSON.stringify(data))
       return data
     })
   }
