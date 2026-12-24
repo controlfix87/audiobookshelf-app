@@ -40,13 +40,9 @@ const languageCodeMap = {
   'zh-cn': { label: '简体中文 (Simplified Chinese)', dateFnsLocale: 'zhCN' }
 }
 
-function isRtlLanguageCode(code) {
-  return rtlCodes.includes(code)
-}
-
 function setDocumentLanguage(code) {
   document.documentElement.lang = code
-  document.documentElement.dir = isRtlLanguageCode(code) ? 'rtl' : 'ltr'
+  document.documentElement.dir = rtlCodes.includes(code) ? 'rtl' : 'ltr'
 }
 
 function supplant(str, subs) {

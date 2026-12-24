@@ -711,7 +711,7 @@ export default {
       if (!this.showFullscreen && touchPosY < window.innerHeight - 120) return
 
       const isRtl = document.documentElement.dir === 'rtl'
-      // WKWebView picks the back-swipe edge from the native view direction, not the page dir, so on iOS in RTL the left edge is guarded too
+      // iOS back swipe stays on the left edge in RTL
       const guardLeftEdge = isRtl && this.$platform === 'ios'
       const startEdgeX = isRtl ? window.innerWidth - e.pageX : e.pageX
       if (!this.showFullscreen && (startEdgeX < 20 || (guardLeftEdge && e.pageX < 20))) {
@@ -1091,7 +1091,7 @@ export default {
   height: var(--cover-image-height-collapsed);
   width: var(--cover-image-width-collapsed);
   transition: all 0.25s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: inset-inline-start, bottom, width, height;
+  transition-property: inset-inline-start, left, right, bottom, width, height;
   transform-origin: left bottom;
   border-radius: 3px;
   overflow: hidden;
@@ -1137,7 +1137,7 @@ export default {
 }
 .title-author-texts {
   transition: all 0.15s cubic-bezier(0.39, 0.575, 0.565, 1);
-  transition-property: inset-inline-start, bottom, width, height;
+  transition-property: inset-inline-start, left, right, bottom, width, height;
   transform-origin: left bottom;
 
   width: var(--title-author-width-collapsed);

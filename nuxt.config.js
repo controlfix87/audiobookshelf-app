@@ -127,7 +127,7 @@ export default {
         plugins: {
           tailwindcss: {},
           autoprefixer: {},
-          // Keep logical properties, otherwise they are compiled to left/right and don't follow the document direction
+          // Keep logical properties (start/end) for RTL
           'postcss-preset-env': {
             features: {
               'logical-properties-and-values': false
