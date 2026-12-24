@@ -409,8 +409,12 @@ export default {
         // Returns the same user response payload as /login
         const response = await CapacitorHttp.get({
           url: backendEndpoint,
-          headers: mergeHeaders(this.serverConfig.customHeaders)
+          headers: mergeHeaders(this.serverConfig.customHeaders),
+          disableRedirects: this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
         })
+        if (response.status >= 300 && response.status < 400 && this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)) {
+          throw new Error(`Unexpected response from server: ${response.status}`)
+        }
         // v2.26.0+ returns accessToken and refreshToken on user object
         if (!response.data?.user?.token && !response.data?.user?.accessToken) {
           throw new Error('Token is missing in response.')
@@ -587,7 +591,8 @@ export default {
       const options = {
         url,
         headers: { ...headers },
-        connectTimeout
+        connectTimeout,
+        disableRedirects: this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
       }
       try {
         const response = await CapacitorHttp.get(options)
@@ -612,16 +617,20 @@ export default {
       if (!headers['Content-Type'] && data) {
         headers['Content-Type'] = 'application/json'
       }
+      const disableRedirects = this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
       const options = {
         url,
         headers,
         data,
-        connectTimeout
+        connectTimeout,
+        disableRedirects
       }
       const response = await CapacitorHttp.post(options)
       console.log('[ServerConnectForm] POST request response', response)
       if (response.status >= 400) {
         throw new Error(response.data)
+      } else if (disableRedirects && response.status >= 300 && response.status < 400) {
+        throw new Error(`Unexpected response from server: ${response.status}`)
       } else {
         return response.data
       }

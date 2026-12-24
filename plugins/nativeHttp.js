@@ -1,5 +1,15 @@
-import { CapacitorHttp } from '@capacitor/core'
-import { copyCustomHeaders, getRequestHeaders, mergeHeaders } from '@/utils/customHeaders'
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { copyCustomHeaders, getRequestHeaders, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
+
+/**
+ * iOS CapacitorHttp follows redirects with all request headers (custom headers, x-refresh-token), which can reach another host.
+ * So on iOS with custom headers, redirects are not followed and a 3xx answer is treated as a failure.
+ * @param {{ customHeaders?: Object }} serverConnectionConfig
+ * @returns {boolean}
+ */
+function disableRedirectsFor(serverConnectionConfig) {
+  return Capacitor.getPlatform() === 'ios' && hasCustomHeaders(serverConnectionConfig?.customHeaders)
+}
 
 export default function ({ store, $db, $socket }, inject) {
   const nativeHttp = {
@@ -30,11 +40,13 @@ export default function ({ store, $db, $socket }, inject) {
       }
       console.log(`[nativeHttp] Making ${method} request to ${url}`)
 
+      const disableRedirects = disableRedirectsFor(serverConnectionConfig)
       return CapacitorHttp.request({
         method,
         url,
         data,
         headers: getRequestHeaders(serverConnectionConfig, url, headers),
+        disableRedirects,
         ...options
       }).then((res) => {
         if (res.status === 401) {
@@ -42,7 +54,7 @@ export default function ({ store, $db, $socket }, inject) {
           // Handle refresh token automatically
           return this.handleTokenRefresh(method, url, data, headers, options, serverConnectionConfig)
         }
-        if (res.status >= 400) {
+        if (res.status >= 400 || (disableRedirects && res.status >= 300 && res.status < 400)) {
           console.error(`[nativeHttp] ${res.status} status for url "${url}"`)
           const message = typeof res.data === 'string' ? res.data : `HTTP ${res.status}`
           throw new Error(message)
@@ -89,6 +101,7 @@ export default function ({ store, $db, $socket }, inject) {
 
         // Retry the original request with the new token
         console.log('[nativeHttp] Retrying original request with new token...')
+        const disableRedirects = disableRedirectsFor(serverConnectionConfig)
         const retryResponse = await CapacitorHttp.request({
           method,
           url,
@@ -97,10 +110,11 @@ export default function ({ store, $db, $socket }, inject) {
             ...headers,
             Authorization: `Bearer ${newTokens.accessToken}`
           }),
+          disableRedirects,
           ...options
         })
 
-        if (retryResponse.status >= 400) {
+        if (retryResponse.status >= 400 || (disableRedirects && retryResponse.status >= 300 && retryResponse.status < 400)) {
           console.error(`[nativeHttp] Retry request failed with status ${retryResponse.status}`)
           const message = typeof retryResponse.data === 'string' ? retryResponse.data : `HTTP ${retryResponse.status}`
           throw new Error(message)
@@ -137,6 +151,7 @@ export default function ({ store, $db, $socket }, inject) {
             'Content-Type': 'application/json',
             'x-refresh-token': refreshToken
           }),
+          disableRedirects: Capacitor.getPlatform() === 'ios' && hasCustomHeaders(customHeaders),
           data: {}
         })
 

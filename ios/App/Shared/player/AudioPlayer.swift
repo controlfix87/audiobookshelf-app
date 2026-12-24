@@ -568,14 +568,14 @@ class AudioPlayer: NSObject {
                 contentUrl = "\(Store.serverConfig!.address)/api/items/\(itemId)/file/\(ino)?token=\(Store.serverConfig!.token)"
             }
             let url = URL(string: contentUrl)!
-            return AVURLAsset(url: url)
+            return serverAsset(url: url)
         } else if (playbackSession.playMethod == PlayMethod.local.rawValue) {
             guard let localFile = track.getLocalFile() else {
                 // Worst case we can stream the file
                 AbsLogger.info(message:"Unable to play local file. Resulting to streaming \(track.localFileId ?? "Unknown")")
                 let urlstr = "\(Store.serverConfig!.address)/api/items/\(itemId)/file/\(ino)?token=\(Store.serverConfig!.token)"
                 let url = URL(string: urlstr)!
-                return AVURLAsset(url: url)
+                return serverAsset(url: url)
             }
             return AVURLAsset(url: localFile.contentPath)
         } else { // HLS Transcode
@@ -584,8 +584,22 @@ class AudioPlayer: NSObject {
             ]
             
             let contentUrl = "\(Store.serverConfig!.address)\(track.contentUrl ?? "")"
-            return AVURLAsset(url: URL(string: contentUrl)!, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+            return serverAsset(url: URL(string: contentUrl)!, headers: headers)
         }
+    }
+
+    // Builds an asset for a server URL with the saved custom headers added.
+    // The app's own headers win over a custom header with the same name (case-insensitive).
+    private func serverAsset(url: URL, headers: [String: String] = [:]) -> AVURLAsset {
+        var merged = CustomHeaders.forUrl(url)
+        for (key, value) in headers {
+            merged = merged.filter { $0.key.lowercased() != key.lowercased() }
+            merged[key] = value
+        }
+        if merged.isEmpty {
+            return AVURLAsset(url: url)
+        }
+        return AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": merged])
     }
     
     private func initAudioSession() {
