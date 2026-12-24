@@ -622,7 +622,15 @@ export default {
 
       if (this.$refs.trackCursor && this.$refs.track) {
         const trackWidth = this.$refs.track.clientWidth
-        this.$refs.trackCursor.style.insetInlineStart = Math.round(percentDone * trackWidth) - 14 + 'px'
+        // iOS 14.0 has no inline-start inset, so the offset goes to the physical side that is the start in this direction
+        const cursorOffset = Math.round(percentDone * trackWidth) - 14 + 'px'
+        if (document.documentElement.dir === 'rtl') {
+          this.$refs.trackCursor.style.left = 'auto'
+          this.$refs.trackCursor.style.right = cursorOffset
+        } else {
+          this.$refs.trackCursor.style.right = 'auto'
+          this.$refs.trackCursor.style.left = cursorOffset
+        }
       }
 
       if (this.playerSettings.useChapterTrack) {
