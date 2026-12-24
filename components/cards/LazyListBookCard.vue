@@ -40,7 +40,7 @@
         </button>
       </div>
 
-      <div v-if="localLibraryItem || isLocal" class="absolute top-0 end-0 z-20" :style="{ top: 0.375 * sizeMultiplier + 'rem', [insetEndSide()]: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
+      <div v-if="localLibraryItem || isLocal" class="absolute top-0 end-0 z-20" :style="{ top: 0.375 * sizeMultiplier + 'rem', insetInlineEnd: 0.375 * sizeMultiplier + 'rem', padding: `${0.1 * sizeMultiplier}rem ${0.25 * sizeMultiplier}rem` }">
         <span class="material-symbols text-2xl text-success">download_done</span>
       </div>
     </div>
@@ -273,10 +273,6 @@ export default {
     }
   },
   methods: {
-    // iOS 14.0 has no inset-inline-end, so the end side is picked from the page direction
-    insetEndSide() {
-      return document.documentElement.dir === 'rtl' ? 'left' : 'right'
-    },
     setSelectionMode(val) {
       this.isSelectionMode = val
       if (!val) this.selected = false
