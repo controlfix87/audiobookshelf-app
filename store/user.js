@@ -192,6 +192,8 @@ export const actions = {
         'Content-Type': 'application/json',
         'x-refresh-token': refreshToken
       }),
+      // iOS would follow redirects with the custom headers and refresh token, so they are not followed when custom headers are sent
+      disableRedirects: Capacitor.getPlatform() === 'ios' && hasCustomHeaders(state.serverConnectionConfig?.customHeaders),
       data: {}
     })
 
