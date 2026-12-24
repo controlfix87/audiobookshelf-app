@@ -103,7 +103,7 @@
 import { Browser } from '@capacitor/browser'
 import { CapacitorHttp } from '@capacitor/core'
 import { Dialog } from '@capacitor/dialog'
-import { copyCustomHeaders, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
+import { hasCustomHeaders, mergeHeaders, shouldDisableRedirects } from '@/utils/customHeaders'
 
 // TODO: when backend ready. See validateLoginFormResponse()
 //const requiredServerVersion = '2.5.0'
@@ -407,12 +407,13 @@ export default {
 
       try {
         // Returns the same user response payload as /login
+        const disableRedirects = shouldDisableRedirects(this.serverConfig.customHeaders)
         const response = await CapacitorHttp.get({
           url: backendEndpoint,
           headers: mergeHeaders(this.serverConfig.customHeaders),
-          disableRedirects: this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
+          disableRedirects
         })
-        if (response.status >= 300 && response.status < 400 && this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)) {
+        if (disableRedirects && response.status >= 300 && response.status < 400) {
           throw new Error(`Unexpected response from server: ${response.status}`)
         }
         // v2.26.0+ returns accessToken and refreshToken on user object
@@ -470,8 +471,7 @@ export default {
       console.log('[ServerConnectForm] connectToServer', config.address)
       this.processing = true
       this.serverConfig = {
-        ...config,
-        customHeaders: copyCustomHeaders(config.customHeaders)
+        ...config
       }
       this.showForm = true
       var success = await this.pingServerAddress(config.address, this.serverConfig.customHeaders)
@@ -528,11 +528,10 @@ export default {
     },
     async editServerConfig(serverConfig) {
       this.serverConfig = {
-        ...serverConfig,
-        customHeaders: copyCustomHeaders(serverConfig.customHeaders)
+        ...serverConfig
       }
 
-      // Always show the form, even when the server refuses the request (e.g. a missing or wrong custom header), so the headers can be fixed
+      // Show the form even if the request fails, so custom headers can be fixed
       await this.submit(true)
       this.showForm = true
     },
@@ -592,7 +591,7 @@ export default {
         url,
         headers: { ...headers },
         connectTimeout,
-        disableRedirects: this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
+        disableRedirects: shouldDisableRedirects(this.serverConfig.customHeaders)
       }
       try {
         const response = await CapacitorHttp.get(options)
@@ -617,7 +616,7 @@ export default {
       if (!headers['Content-Type'] && data) {
         headers['Content-Type'] = 'application/json'
       }
-      const disableRedirects = this.$platform === 'ios' && hasCustomHeaders(this.serverConfig.customHeaders)
+      const disableRedirects = shouldDisableRedirects(this.serverConfig.customHeaders)
       const options = {
         url,
         headers,
@@ -699,7 +698,7 @@ export default {
       try {
         console.log('[ServerConnectForm] submit tryServerUrl: ' + this.serverConfig.address)
         // Try the server URL. If it fails and the protocol was not provided, try with http instead of https
-        // No automatic http retry with custom headers, it would send their values unencrypted
+        // No http fallback with custom headers, their values would be sent unencrypted
         const statusData = await this.tryServerUrl(this.serverConfig.address, !protocolProvided && !hasCustomHeaders(this.serverConfig.customHeaders))
         if (this.validateLoginFormResponse(statusData, this.serverConfig.address, protocolProvided)) {
           this.showAuth = true
@@ -979,7 +978,7 @@ export default {
         // Handle force re-login for servers using new JWT auth but still using an old token OR refresh token failed
         const _serverConfig = this.serverConnectionConfigs.find((scc) => scc.id === this.$route.query.serverConnectionConfigId)
         if (_serverConfig) {
-          this.serverConfig = { ..._serverConfig, customHeaders: copyCustomHeaders(_serverConfig.customHeaders) }
+          this.serverConfig = { ..._serverConfig }
           this.setForceRelogin(this.$route.query.error)
           return
         } else {

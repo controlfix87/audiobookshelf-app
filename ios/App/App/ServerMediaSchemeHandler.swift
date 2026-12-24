@@ -1,10 +1,13 @@
+//
+//  ServerMediaSchemeHandler.swift
+//  App
+//
+
 import Foundation
 import WebKit
 
-/// Serves `abs-server://localhost/<path>?<query>` from the active server.
-/// <img>, PDF and ebook requests in the WebView cannot send the token or custom headers,
-/// so the web app uses this scheme for server media and the native side adds them.
-/// All state is touched on the main thread: WebKit and the URLSession delegate queue both run there.
+/// Serves `abs-server://localhost/<path>` from the active server, adding the token and custom headers.
+/// Everything here runs on the main thread.
 final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     static let scheme = "abs-server"
 
@@ -35,7 +38,6 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
             reply(urlSchemeTask, status: 502)
             return
         }
-        // Copy the values out of the Realm object at once
         let address = config.address
         let token = config.token
 
@@ -52,7 +54,6 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
         if let accept = request.value(forHTTPHeaderField: "Accept") {
             outgoing.setValue(accept, forHTTPHeaderField: "Accept")
         }
-        // Same as the Android proxy: the header is sent even when the token is empty
         outgoing.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         CustomHeaders.apply(to: &outgoing)
 
@@ -62,7 +63,7 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Remove first: WebKit must never get a callback on a stopped task
+        // WebKit must not get callbacks on a stopped task
         guard let entry = transfers.first(where: { $0.value.schemeTask === urlSchemeTask }) else { return }
         transfers.removeValue(forKey: entry.key)
         entry.value.dataTask.cancel()
@@ -76,17 +77,11 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
             completionHandler(.cancel)
             return
         }
-        // The web view cannot follow a redirect itself, and a missing response is an error
+        // Redirects cannot be passed on to the web view
         guard let http = response as? HTTPURLResponse, !(300...399).contains(http.statusCode) else {
             transfers.removeValue(forKey: id)
             AbsLogger.error(message: "Server media request ended with a redirect or no response")
             reply(transfer.schemeTask, status: 502)
-            completionHandler(.cancel)
-            return
-        }
-        guard let url = transfer.schemeTask.request.url else {
-            transfers.removeValue(forKey: id)
-            transfer.schemeTask.didFailWithError(URLError(.badURL))
             completionHandler(.cancel)
             return
         }
@@ -104,7 +99,8 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
         }
         headers["Access-Control-Allow-Origin"] = "*"
 
-        guard let outgoing = HTTPURLResponse(url: url, statusCode: http.statusCode, httpVersion: "HTTP/1.1", headerFields: headers) else {
+        guard let url = transfer.schemeTask.request.url,
+              let outgoing = HTTPURLResponse(url: url, statusCode: http.statusCode, httpVersion: "HTTP/1.1", headerFields: headers) else {
             transfers.removeValue(forKey: id)
             reply(transfer.schemeTask, status: 502)
             completionHandler(.cancel)
@@ -126,7 +122,7 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
             transfer.schemeTask.didFinish()
             return
         }
-        // Log the error code only: the error text can contain the URL with its query
+        // The error text can include the URL with its query, so log only the code
         let code = (error as NSError).code
         let path = transfer.schemeTask.request.url?.path ?? ""
         AbsLogger.error(message: "Server media request failed (code \(code)) for \(path)")
@@ -151,8 +147,8 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
 
     // MARK: - Helpers
 
-    /// Server path and query for the request, on the server address. Nil for anything that could leave the server.
-    static func targetUrl(for url: URL, address: String) -> URL? {
+    /// The server URL for a scheme request, or nil if it would leave the server address
+    private static func targetUrl(for url: URL, address: String) -> URL? {
         let prefix = "\(scheme)://localhost"
         let raw = url.absoluteString
         guard raw.hasPrefix(prefix) else { return nil }
@@ -168,7 +164,7 @@ final class ServerMediaSchemeHandler: NSObject, WKURLSchemeHandler, URLSessionDa
             return nil
         }
         for segment in path.split(separator: "/", omittingEmptySubsequences: false).dropFirst() {
-            // Encoded dot segments must not climb out of the server path
+            // Reject encoded dot segments too
             guard let decoded = String(segment).removingPercentEncoding else { return nil }
             if decoded == "." || decoded == ".." || decoded.contains("/") || decoded.contains("\\") {
                 return nil

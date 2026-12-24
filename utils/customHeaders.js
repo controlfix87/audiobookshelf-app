@@ -1,68 +1,40 @@
 import { Capacitor } from '@capacitor/core'
 
-// Media proxy prefixes used in place of the server address for WebView requests (<img>, PDF, ebook files)
-export const IOS_MEDIA_PROXY_PREFIX = 'abs-server://localhost'
-export const ANDROID_MEDIA_PROXY_PATH = '/_abs_server_'
+// Server address replacement for WebView requests (<img>, PDF, ebooks)
+const IOS_MEDIA_PROXY_PREFIX = 'abs-server://localhost'
+const ANDROID_MEDIA_PROXY_PATH = '/_abs_server_'
 
-// Headers the app sets itself or that must never be sent as custom headers (case-insensitive). Cookie is allowed.
-export const RESERVED_HEADER_NAMES = ['authorization', 'host', 'content-length', 'content-type', 'range', 'connection', 'transfer-encoding', 'x-refresh-token', 'user-agent', 'accept-encoding']
+// Set by the app, or not allowed as a custom header
+const RESERVED_HEADER_NAMES = ['authorization', 'host', 'content-length', 'content-type', 'range', 'connection', 'transfer-encoding', 'x-refresh-token', 'user-agent', 'accept-encoding']
 
 const HTTP_TOKEN_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const PRINTABLE_ASCII_REGEX = /^[\x20-\x7E]+$/
 
-/**
- * @param {Object} customHeaders
- * @returns {boolean}
- */
 export function hasCustomHeaders(customHeaders) {
   return !!customHeaders && typeof customHeaders === 'object' && Object.keys(customHeaders).length > 0
 }
 
-/**
- * Returns a copy so that a config never shares its customHeaders object with another config or the store
- * @param {Object|null|undefined} customHeaders
- * @returns {Object|null}
- */
-export function copyCustomHeaders(customHeaders) {
-  return customHeaders && typeof customHeaders === 'object' ? { ...customHeaders } : null
+// Both platforms follow redirects with the custom headers, so redirects are not followed when they are sent
+export function shouldDisableRedirects(customHeaders) {
+  return hasCustomHeaders(customHeaders)
 }
 
-/**
- * Media proxy prefix for WebView requests
- * @returns {string}
- */
 export function getMediaProxyPrefix() {
   if (Capacitor.getPlatform() === 'ios') return IOS_MEDIA_PROXY_PREFIX
   return `${window.location.origin}${ANDROID_MEDIA_PROXY_PATH}`
 }
 
-/**
- * True for the iOS media proxy address (native adds the token and custom headers itself)
- * @param {string} url
- * @returns {boolean}
- */
 export function isIosMediaProxyUrl(url) {
   return typeof url === 'string' && url.startsWith(IOS_MEDIA_PROXY_PREFIX)
 }
 
-/**
- * Maps an iOS media proxy URL back to the real server URL. Other URLs are returned unchanged.
- * @param {string} url
- * @param {string} serverAddress
- * @returns {string}
- */
+// Server URL for an iOS media proxy URL, other URLs are returned unchanged
 export function mediaProxyUrlToServerUrl(url, serverAddress) {
   if (!isIosMediaProxyUrl(url) || !serverAddress) return url
   return `${serverAddress}${url.slice(IOS_MEDIA_PROXY_PREFIX.length)}`
 }
 
-/**
- * Merges custom headers with the headers the app sets. App headers win on a case-insensitive name clash.
- * Reserved names are never taken from the custom headers.
- * @param {Object|null} customHeaders
- * @param {Object} [appHeaders={}]
- * @returns {Object}
- */
+// App headers win over custom headers with the same name
 export function mergeHeaders(customHeaders, appHeaders = {}) {
   const appNames = Object.keys(appHeaders).map((name) => name.toLowerCase())
   const merged = {}
@@ -74,12 +46,7 @@ export function mergeHeaders(customHeaders, appHeaders = {}) {
   return { ...merged, ...appHeaders }
 }
 
-/**
- * True when the URL is on the server address (scheme, host, port and base path). Other hosts never get custom headers.
- * @param {string} url
- * @param {string} serverAddress
- * @returns {boolean}
- */
+// Custom headers are only sent to the server address (scheme, host, port and base path)
 export function isUrlOnServer(url, serverAddress) {
   try {
     const target = new URL(url)
@@ -93,13 +60,6 @@ export function isUrlOnServer(url, serverAddress) {
   }
 }
 
-/**
- * Headers for a request to url made with the server connection config. Custom headers are added only for URLs on that server.
- * @param {{ address: string, customHeaders?: Object }} serverConnectionConfig
- * @param {string} url
- * @param {Object} [appHeaders={}]
- * @returns {Object}
- */
 export function getRequestHeaders(serverConnectionConfig, url, appHeaders = {}) {
   if (!hasCustomHeaders(serverConnectionConfig?.customHeaders) || !isUrlOnServer(url, serverConnectionConfig.address)) {
     return appHeaders

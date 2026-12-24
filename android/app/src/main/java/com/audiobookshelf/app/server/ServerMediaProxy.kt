@@ -17,10 +17,7 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
-/**
- * Capacitor's WebView client, plus `http://localhost/_abs_server_/...` served from the active server.
- * <img> and WebView requests cannot send custom headers, so the frontend uses that prefix for server media.
- */
+/** Capacitor's WebView client, also serving `http://localhost/_abs_server_/...` from the active server */
 class ServerMediaProxyClient(bridge: Bridge) : BridgeWebViewClient(bridge) {
   override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
     val url = request.url
@@ -33,12 +30,9 @@ class ServerMediaProxyClient(bridge: Bridge) : BridgeWebViewClient(bridge) {
 object ServerMediaProxy {
   const val PREFIX = "/_abs_server_"
   private const val TAG = "ServerMediaProxy"
-  // The WebView applies a Range request to an intercepted stream itself, so the proxy always serves the whole file.
-  private val FORWARDED_REQUEST_HEADERS = listOf("Accept")
+
   private val KEPT_RESPONSE_HEADERS = listOf("Content-Length", "Cache-Control", "ETag")
 
-  // One client for all proxied requests. The interceptor adds custom headers only on the server address,
-  // and OkHttp drops Authorization when a redirect goes to another host.
   private val client = OkHttpClient.Builder()
           .addNetworkInterceptor(CustomHeadersInterceptor())
           .connectTimeout(30, TimeUnit.SECONDS)
@@ -48,9 +42,9 @@ object ServerMediaProxy {
 
   fun handle(request: WebResourceRequest): WebResourceResponse {
     val method = request.method
-    if (method != "GET" && method != "HEAD") return plain(405, "Method Not Allowed")
-    val config = DeviceManager.serverConnectionConfig ?: return plain(502, "Bad Gateway")
-    val target = targetUrl(config.address, request.url) ?: return plain(400, "Bad Request")
+    if (method != "GET" && method != "HEAD") return errorResponse(405, "Method Not Allowed")
+    val config = DeviceManager.serverConnectionConfig ?: return errorResponse(502, "Bad Gateway")
+    val target = targetUrl(config.address, request.url) ?: return errorResponse(400, "Bad Request")
 
     return try {
       val builder = Request.Builder()
@@ -59,9 +53,8 @@ object ServerMediaProxy {
               .forServerConnection(config)
       if (method == "HEAD") builder.head() else builder.get()
       val requestHeaders = request.requestHeaders.orEmpty()
-      for (name in FORWARDED_REQUEST_HEADERS) {
-        requestHeaders.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.let { builder.header(name, it.value) }
-      }
+      // Range is not forwarded, the WebView applies it to the intercepted stream itself
+      requestHeaders.entries.firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.let { builder.header("Accept", it.value) }
       val response = client.newCall(builder.build()).execute()
       try {
         toWebResponse(response)
@@ -71,11 +64,11 @@ object ServerMediaProxy {
       }
     } catch (e: Exception) {
       Log.w(TAG, "Server media request failed: ${e.javaClass.simpleName}")
-      plain(502, "Bad Gateway")
+      errorResponse(502, "Bad Gateway")
     }
   }
 
-  /** The server URL for [requestUrl]: its path and query after the prefix, on [serverAddress]. Null if it would leave the server address. */
+  /** Maps a proxy request to the server URL, or null if it would leave the server address */
   private fun targetUrl(serverAddress: String, requestUrl: Uri): HttpUrl? {
     val server = serverAddress.toHttpUrlOrNull() ?: return null
     val path = requestUrl.encodedPath?.removePrefix(PREFIX) ?: return null
@@ -83,19 +76,15 @@ object ServerMediaProxy {
     val query = requestUrl.encodedQuery?.let { "?$it" }.orEmpty()
     val target = "${server.toString().trimEnd('/')}$path$query".toHttpUrlOrNull() ?: return null
 
-    val base = server.encodedPath.trimEnd('/')
-    val inside = target.scheme == server.scheme && target.host == server.host && target.port == server.port &&
-            (base.isEmpty() || target.encodedPath == base || target.encodedPath.startsWith("$base/"))
-    return target.takeIf { inside }
+    return target.takeIf { CustomHeaders.isOnServer(it, serverAddress) }
   }
 
-  /** Streams the server response. The body is closed when the WebView closes the stream. */
   private fun toWebResponse(response: Response): WebResourceResponse {
     val code = response.code
-    // WebResourceResponse cannot carry a redirect; OkHttp already followed the ones it could
+    // WebResourceResponse does not accept 3xx status codes
     if (code in 300..399) {
       response.close()
-      return plain(502, "Bad Gateway")
+      return errorResponse(502, "Bad Gateway")
     }
 
     val contentType = response.header("Content-Type")
@@ -109,8 +98,8 @@ object ServerMediaProxy {
     for (name in KEPT_RESPONSE_HEADERS) {
       response.header(name)?.let { headers[name] = it }
     }
-    // OkHttp decodes gzip itself; a decoded body does not have the server's Content-Length
-    if (response.networkResponse?.header("Content-Encoding")?.equals("gzip", ignoreCase = true) == true) {
+    // OkHttp leaves Content-Length on a gzip HEAD response
+    if (response.header("Content-Encoding")?.equals("gzip", ignoreCase = true) == true) {
       headers.remove("Content-Length")
     }
 
@@ -124,6 +113,6 @@ object ServerMediaProxy {
     return WebResourceResponse(mimeType, encoding, code, reason, headers, body)
   }
 
-  private fun plain(code: Int, reason: String): WebResourceResponse =
+  private fun errorResponse(code: Int, reason: String): WebResourceResponse =
           WebResourceResponse("text/plain", "UTF-8", code, reason, emptyMap(), ByteArrayInputStream(ByteArray(0)))
 }

@@ -43,7 +43,7 @@
 
 <script>
 import { Dialog } from '@capacitor/dialog'
-import { copyCustomHeaders, validateCustomHeader } from '@/utils/customHeaders'
+import { validateCustomHeader } from '@/utils/customHeaders'
 
 export default {
   props: {
@@ -95,7 +95,7 @@ export default {
     init() {
       this.showAddHeader = false
       this.resetForm()
-      this.headersCopy = copyCustomHeaders(this.customHeaders) || {}
+      this.headersCopy = { ...this.customHeaders }
     },
     resetForm() {
       this.newHeaderKey = ''
@@ -126,16 +126,11 @@ export default {
         return
       }
 
-      const updated = {}
-      for (const [name, value] of Object.entries(this.headersCopy)) {
-        if (name === this.editingKey) {
-          updated[result.name] = result.value
-        } else {
-          updated[name] = value
-        }
-      }
+      let updated
       if (this.editingKey === null) {
-        updated[result.name] = result.value
+        updated = { ...this.headersCopy, [result.name]: result.value }
+      } else {
+        updated = Object.fromEntries(this.headerEntries.map(([name, value]) => (name === this.editingKey ? [result.name, result.value] : [name, value])))
       }
       this.setHeaders(updated)
       this.closeForm()

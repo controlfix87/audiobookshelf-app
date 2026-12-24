@@ -1,7 +1,7 @@
 import { Browser } from '@capacitor/browser'
 import { AbsLogger } from '@/plugins/capacitor'
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
-import { copyCustomHeaders, getMediaProxyPrefix, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
+import { getMediaProxyPrefix, hasCustomHeaders, mergeHeaders, shouldDisableRedirects } from '@/utils/customHeaders'
 
 export const state = () => ({
   user: null,
@@ -32,7 +32,7 @@ export const getters = {
   getServerAddress: (state) => {
     return state.serverConnectionConfig?.address || null
   },
-  // Address used by WebView requests (covers, images, ebooks). Custom headers can't be sent by the WebView, so the native media proxy is used instead
+  // For covers, images and ebooks: the WebView can't send custom headers
   getServerMediaAddress: (state, getters) => {
     const serverAddress = getters.getServerAddress
     if (!serverAddress) return null
@@ -192,8 +192,7 @@ export const actions = {
         'Content-Type': 'application/json',
         'x-refresh-token': refreshToken
       }),
-      // iOS would follow redirects with the custom headers and refresh token, so they are not followed when custom headers are sent
-      disableRedirects: Capacitor.getPlatform() === 'ios' && hasCustomHeaders(state.serverConnectionConfig?.customHeaders),
+      disableRedirects: shouldDisableRedirects(state.serverConnectionConfig?.customHeaders),
       data: {}
     })
 
@@ -211,7 +210,6 @@ export const actions = {
     // Update the config with new tokens
     const updatedConfig = {
       ...state.serverConnectionConfig,
-      customHeaders: copyCustomHeaders(state.serverConnectionConfig?.customHeaders),
       token: userResponseData.user.accessToken,
       refreshToken: userResponseData.user.refreshToken
     }

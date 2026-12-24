@@ -47,7 +47,7 @@ export default function ({ $axios, store, $db }) {
       return
     }
 
-    // iOS media proxy URLs are not API calls: the native side adds the token and custom headers
+    // The native media proxy adds the token and custom headers
     if (isIosMediaProxyUrl(config.url)) {
       return
     }
@@ -59,7 +59,7 @@ export default function ({ $axios, store, $db }) {
       console.warn('[Axios] No Bearer Token for request')
     }
 
-    // GET requests may be used for media in the WebView, so they use the media address (proxy on native with custom headers)
+    // GET requests can be media loaded by the WebView
     const serverUrl = (config.method || 'get').toLowerCase() === 'get' ? store.getters['user/getServerMediaAddress'] : store.getters['user/getServerAddress']
     if (serverUrl) {
       config.url = `${serverUrl}${config.url}`

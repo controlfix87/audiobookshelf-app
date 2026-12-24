@@ -32,7 +32,7 @@ export async function getAverageColorFromCoverUrl(vm, fullCoverUrl) {
   try {
     let resource = fullCoverUrl
 
-    // The iOS media proxy URL can't be sampled directly, so the real server URL is loaded with CapacitorHttp instead
+    // iOS media proxy URLs can't be sampled, load from the server instead
     const isIosProxy = isIosMediaProxyUrl(fullCoverUrl)
     const remoteUrl = isIosProxy ? mediaProxyUrlToServerUrl(fullCoverUrl, vm.$store.getters['user/getServerAddress']) : fullCoverUrl
 

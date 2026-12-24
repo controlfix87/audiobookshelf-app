@@ -225,7 +225,7 @@ export default {
       this.windowHeight = window.innerHeight
     },
     pdfHttpHeaders(token) {
-      // The iOS media proxy adds the token itself, so the request carries no Authorization header
+      // The iOS media proxy adds the token
       if (isIosMediaProxyUrl(this.ebookUrl)) return {}
       return { Authorization: `Bearer ${token}` }
     },

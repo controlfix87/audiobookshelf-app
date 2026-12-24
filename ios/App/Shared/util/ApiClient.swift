@@ -11,8 +11,7 @@ import Alamofire
 class ApiClient {
     private static let secureStorage = SecureStorage()
 
-    // Every server request goes through this session so that the saved custom headers are added,
-    // and dropped when a redirect leaves the server.
+    // Adds custom headers to server requests and drops them when a redirect leaves the server
     private static let session = Session(
         interceptor: CustomHeadersInterceptor(),
         redirectHandler: Redirector(behavior: .modify { task, request, _ in
@@ -765,7 +764,6 @@ struct DeviceInfo: Encodable {
     let clientVersion: String?
 }
 
-// Adds the saved custom headers of the server to every request the app sends to it.
 private final class CustomHeadersInterceptor: RequestInterceptor {
     func adapt(_ urlRequest: URLRequest, for session: Session, completion: @escaping (Result<URLRequest, Error>) -> Void) {
         var request = urlRequest

@@ -162,7 +162,7 @@ class AbsDatabase : Plugin() {
           shouldSave = true
         }
 
-        // Older saved configs have no customHeaders; the payload carries the current value
+        // Update custom headers if changed
         if (serverConnectionConfig?.customHeaders != serverConfigPayload.customHeaders) {
           serverConnectionConfig?.customHeaders = serverConfigPayload.customHeaders
           shouldSave = true

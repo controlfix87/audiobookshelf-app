@@ -5,7 +5,7 @@ class DbService {
 
   getDeviceData() {
     return AbsDatabase.getDeviceData().then((data) => {
-      console.log('Loaded device data', data?.id)
+      console.log('Loaded device data')
       return data
     })
   }

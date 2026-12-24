@@ -69,8 +69,7 @@ public class AbsDatabase: CAPPlugin, CAPBridgedPlugin {
         let username = call.getString("username", "")
         let token = call.getString("token", "")
         let refreshToken = call.getString("refreshToken", "") // Refresh only sent after login or refresh
-        // Missing or null means no custom headers. Only string values are kept.
-        let customHeaders: JSObject = call.getObject("customHeaders") ?? [:]
+        let customHeaders = call.getObject("customHeaders") ?? [:]
 
         let name = "\(address) (\(username))"
         
