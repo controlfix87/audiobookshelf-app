@@ -588,14 +588,9 @@ class AudioPlayer: NSObject {
         }
     }
 
-    // Builds an asset for a server URL with the saved custom headers added.
-    // The app's own headers win over a custom header with the same name (case-insensitive).
+    // Server assets carry the saved custom headers
     private func serverAsset(url: URL, headers: [String: String] = [:]) -> AVURLAsset {
-        var merged = CustomHeaders.forUrl(url)
-        for (key, value) in headers {
-            merged = merged.filter { $0.key.lowercased() != key.lowercased() }
-            merged[key] = value
-        }
+        let merged = CustomHeaders.forUrl(url).merging(headers) { _, appValue in appValue }
         if merged.isEmpty {
             return AVURLAsset(url: url)
         }

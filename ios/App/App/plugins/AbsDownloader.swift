@@ -73,7 +73,7 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
                 throw LibraryItemDownloadError.downloadItemPartNotFound
             }
 
-            // Checked before any existing file is removed: an error page or a redirect off the server is not the file
+            // Don't replace an existing file with an error page
             guard isAcceptedDownloadResponse(downloadTask, serverAddress: downloadItem.serverAddress) else {
                 try realm.write {
                     liveDownloadItemPart.completed = true
@@ -379,7 +379,7 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
         // Persist in the database before status start coming in
         try Database.shared.saveDownloadItem(downloadItem)
 
-        // Add all tasks to the download queue (each one first passes the redirect probe when the server has custom headers)
+        // Add all tasks to the download queue
         AbsLogger.info(message: "Added \(tasks.count) tasks to download queue. Starting downloads...")
         queueDownloadTasks(tasks, serverAddress: downloadItem.serverAddress)
     }
@@ -440,16 +440,14 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
         return DownloadItemPartTask(part: part, task: task, partId: part.id, filename: filename)
     }
     
-    // Downloads from the server carry the saved custom headers
     private func serverDownloadTask(url: URL) -> URLSessionDownloadTask {
         var request = URLRequest(url: url)
         CustomHeaders.apply(to: &request)
         return session.downloadTask(with: request)
     }
 
-    /// Queues the parts of one download item. Parts of a server with custom headers first pass a foreground redirect
-    /// probe, because background sessions follow redirects without a callback. One probe session serves the whole item,
-    /// and the probes are asynchronous, so the main thread is not blocked.
+    // Background sessions follow redirects without a callback, so parts with custom headers
+    // are first probed in a foreground session
     private func queueDownloadTasks(_ tasks: [DownloadItemPartTask], serverAddress: String?) {
         var probed: [(partTask: DownloadItemPartTask, url: URL)] = []
         for partTask in tasks {
@@ -472,18 +470,16 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
 
             let probeTask = probeSession.dataTask(with: probeRequest)
             let partTask = item.partTask
-            delegate.register(probeTask) { [weak self] outcome in
-                switch outcome {
-                case .accepted:
+            delegate.register(probeTask) { [weak self] success in
+                if success {
                     self?.enqueueDownloadTask(partTask)
-                case .failed:
+                } else {
                     AbsLogger.error(message: "Download probe failed for \(partTask.filename)")
                     self?.failDownloadTask(partTask.task)
                 }
             }
             probeTask.resume()
         }
-        // Existing probe tasks still finish after invalidation; no new tasks are added to this session
         probeSession.finishTasksAndInvalidate()
     }
 
@@ -496,7 +492,6 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
         startNextDownloadInQueue()
     }
 
-    /// Marks a part that will not be downloaded as completed and failed.
     private func failDownloadTask(_ downloadTask: URLSessionDownloadTask) {
         handleDownloadTaskUpdate(downloadTask: downloadTask) { _, downloadItemPart in
             let realm = try Realm()
@@ -509,12 +504,11 @@ public class AbsDownloader: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDeleg
             }
             throw LibraryItemDownloadError.failedDownload
         }
-        // The task was never queued. Cancelling it may call didCompleteWithError, which only sets the same
-        // completed and failed flags again, so the failed state is kept.
+        // Never queued, cancel to release it from the session
         downloadTask.cancel()
     }
 
-    /// Only a 2xx response is the file. With custom headers, the final URL must also be on the server.
+    // With custom headers, the file must also come from the server
     private func isAcceptedDownloadResponse(_ downloadTask: URLSessionDownloadTask, serverAddress: String?) -> Bool {
         guard let response = downloadTask.response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
             return false
@@ -607,39 +601,32 @@ enum LibraryItemDownloadError: String, Error {
     case libraryItemNotFound = "LibraryItem not found for id"
 }
 
-/// Delegate of the redirect probe session. A redirect on the server is followed with the custom headers. A redirect
-/// off the server is not followed, so its 3xx response arrives in didReceive and the probe fails. Each probe is
-/// decided once: a response, or an error with no response, ends it. Cancelling the probe after its response is not a failure.
+// Follows redirects only while they stay on the server
 private final class RedirectProbeDelegate: NSObject, URLSessionDataDelegate {
-    enum Outcome {
-        case accepted
-        case failed
-    }
-
     private let serverAddress: String?
     private let lock = NSLock()
-    private var callbacks: [Int: (Outcome) -> Void] = [:]
+    private var callbacks: [Int: (Bool) -> Void] = [:]
 
     init(serverAddress: String?) {
         self.serverAddress = serverAddress
     }
 
-    func register(_ task: URLSessionDataTask, callback: @escaping (Outcome) -> Void) {
+    func register(_ task: URLSessionDataTask, callback: @escaping (Bool) -> Void) {
         lock.lock()
         callbacks[task.taskIdentifier] = callback
         lock.unlock()
     }
 
-    private func finish(_ taskId: Int, _ outcome: Outcome) {
+    private func finish(_ taskId: Int, success: Bool) {
         lock.lock()
         let callback = callbacks.removeValue(forKey: taskId)
         lock.unlock()
-        callback?(outcome)
+        callback?(success)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         guard let url = request.url, let serverAddress = serverAddress, CustomHeaders.isUrl(url, onServer: serverAddress) else {
-            // Not followed: the 3xx response is delivered to didReceive
+            // The 3xx response is then delivered to didReceive
             completionHandler(nil)
             return
         }
@@ -647,15 +634,15 @@ private final class RedirectProbeDelegate: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        // Only the headers are needed: the body of a range probe is never read
+        // The headers are enough, skip the body
         let statusCode = (response as? HTTPURLResponse)?.statusCode
-        let outcome: Outcome = (statusCode.map { (300..<400).contains($0) } ?? true) ? .failed : .accepted
+        let isRedirect = statusCode.map { (300..<400).contains($0) } ?? true
         completionHandler(.cancel)
-        finish(dataTask.taskIdentifier, outcome)
+        finish(dataTask.taskIdentifier, success: !isRedirect)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        // Still registered only when no response arrived (network error or timeout). After a response the callback is gone.
-        finish(task.taskIdentifier, .failed)
+        // No-op if a response already finished this probe
+        finish(task.taskIdentifier, success: false)
     }
 }

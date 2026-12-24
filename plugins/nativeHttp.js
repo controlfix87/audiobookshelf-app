@@ -1,15 +1,5 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core'
-import { copyCustomHeaders, getRequestHeaders, hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
-
-/**
- * iOS CapacitorHttp follows redirects with all request headers (custom headers, x-refresh-token), which can reach another host.
- * So on iOS with custom headers, redirects are not followed and a 3xx answer is treated as a failure.
- * @param {{ customHeaders?: Object }} serverConnectionConfig
- * @returns {boolean}
- */
-function disableRedirectsFor(serverConnectionConfig) {
-  return Capacitor.getPlatform() === 'ios' && hasCustomHeaders(serverConnectionConfig?.customHeaders)
-}
+import { CapacitorHttp } from '@capacitor/core'
+import { getRequestHeaders, mergeHeaders, shouldDisableRedirects } from '@/utils/customHeaders'
 
 export default function ({ store, $db, $socket }, inject) {
   const nativeHttp = {
@@ -40,7 +30,7 @@ export default function ({ store, $db, $socket }, inject) {
       }
       console.log(`[nativeHttp] Making ${method} request to ${url}`)
 
-      const disableRedirects = disableRedirectsFor(serverConnectionConfig)
+      const disableRedirects = shouldDisableRedirects(serverConnectionConfig?.customHeaders)
       return CapacitorHttp.request({
         method,
         url,
@@ -101,7 +91,7 @@ export default function ({ store, $db, $socket }, inject) {
 
         // Retry the original request with the new token
         console.log('[nativeHttp] Retrying original request with new token...')
-        const disableRedirects = disableRedirectsFor(serverConnectionConfig)
+        const disableRedirects = shouldDisableRedirects(serverConnectionConfig?.customHeaders)
         const retryResponse = await CapacitorHttp.request({
           method,
           url,
@@ -151,7 +141,7 @@ export default function ({ store, $db, $socket }, inject) {
             'Content-Type': 'application/json',
             'x-refresh-token': refreshToken
           }),
-          disableRedirects: Capacitor.getPlatform() === 'ios' && hasCustomHeaders(customHeaders),
+          disableRedirects: shouldDisableRedirects(customHeaders),
           data: {}
         })
 
@@ -193,7 +183,6 @@ export default function ({ store, $db, $socket }, inject) {
         // Update the config with new tokens
         const updatedConfig = {
           ...serverConnectionConfig,
-          customHeaders: copyCustomHeaders(serverConnectionConfig.customHeaders),
           token: tokens.accessToken,
           refreshToken: tokens.refreshToken
         }

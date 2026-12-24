@@ -1,32 +1,16 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { CapacitorHttp } from '@capacitor/core'
 import { Polling } from 'engine.io-client/build/esm/transports/polling.js'
-import { hasCustomHeaders, mergeHeaders } from '@/utils/customHeaders'
+import { mergeHeaders, shouldDisableRedirects } from '@/utils/customHeaders'
 
-/**
- * On iOS, redirects are not followed when custom headers are sent (URLSession would resend them to another host).
- * A redirect answer then fails the poll or write, because only status 200 is accepted.
- * @param {Object} [extraHeaders] - the socket's custom headers
- * @returns {boolean}
- */
-function disableRedirectsFor(extraHeaders) {
-  return Capacitor.getPlatform() === 'ios' && hasCustomHeaders(extraHeaders)
-}
-
-/**
- * Long-polling transport that sends requests through CapacitorHttp, so the custom headers
- * (set in the socket's extraHeaders) reach the server. Used only on native when the server has custom headers.
- */
+// socket.io long-polling over CapacitorHttp, to send custom headers
 class NativePolling extends Polling {
-  /**
-   * @protected
-   */
   doPoll() {
     if (this.readyState === 'closed') return
 
     CapacitorHttp.get({
       url: this.uri(),
       headers: mergeHeaders(this.opts.extraHeaders, { Accept: '*/*' }),
-      disableRedirects: disableRedirectsFor(this.opts.extraHeaders),
+      disableRedirects: shouldDisableRedirects(this.opts.extraHeaders),
       readTimeout: 60000,
       responseType: 'text'
     })
@@ -44,16 +28,11 @@ class NativePolling extends Polling {
       })
   }
 
-  /**
-   * @param {string} data - encoded payload
-   * @param {Function} fn - called once the payload is written
-   * @protected
-   */
   doWrite(data, fn) {
     CapacitorHttp.post({
       url: this.uri(),
       headers: mergeHeaders(this.opts.extraHeaders, { 'Content-Type': 'text/plain;charset=UTF-8' }),
-      disableRedirects: disableRedirectsFor(this.opts.extraHeaders),
+      disableRedirects: shouldDisableRedirects(this.opts.extraHeaders),
       data,
       responseType: 'text'
     })

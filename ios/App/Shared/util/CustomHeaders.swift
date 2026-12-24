@@ -6,10 +6,9 @@
 import Foundation
 import RealmSwift
 
-/// Custom HTTP headers of the saved server connections. They are added only to requests sent to that server.
-/// Sessions with a redirect callback also use `redirected`, so that a redirect to another host does not receive them.
+/// Custom headers of the saved servers. They are only sent to the server they belong to.
 enum CustomHeaders {
-    // Same list as the web and Android apps. Compared in lower case.
+    // Same as RESERVED_HEADER_NAMES in utils/customHeaders.js, in lower case
     private static let reservedNames: Set<String> = [
         "authorization", "host", "content-length", "content-type", "range", "connection",
         "transfer-encoding", "x-refresh-token", "user-agent", "accept-encoding",
@@ -17,8 +16,7 @@ enum CustomHeaders {
 
     private static let tokenSymbols: Set<Character> = ["!", "#", "$", "%", "&", "'", "*", "+", "-", ".", "^", "_", "`", "|", "~"]
 
-    /// Keeps only entries that HTTP accepts: a token name that is not reserved, and a printable ASCII value.
-    /// Invalid entries are dropped, and their values are never logged.
+    /// Drops reserved and invalid headers
     static func sanitize(_ headers: [String: String]) -> [String: String] {
         var result: [String: String] = [:]
         for (name, value) in headers {
@@ -39,10 +37,10 @@ enum CustomHeaders {
         return headers
     }
 
-    /// True when the URL is on the server address: same scheme, host and port, and a path under the server's base path.
+    /// Same scheme, host and port, and a path under the server's base path
     static func isUrl(_ url: URL, onServer address: String) -> Bool {
         guard isHttp(url), let server = URL(string: address), isHttp(server) else { return false }
-        guard !hasParentSegment(url) else { return false }
+        guard !url.path.split(separator: "/").contains("..") else { return false }
         guard url.scheme?.lowercased() == server.scheme?.lowercased() else { return false }
         guard let urlHost = url.host?.lowercased(), urlHost == server.host?.lowercased() else { return false }
         guard port(of: url) == port(of: server) else { return false }
@@ -53,25 +51,24 @@ enum CustomHeaders {
         return url.path == base || url.path.hasPrefix(base + "/")
     }
 
-    /// The headers of the saved server that the URL belongs to. The active server is checked first, then the others in index order.
+    /// Headers of the server the URL belongs to, checking the active server first
     static func forUrl(_ url: URL) -> [String: String] {
         return owningServer(for: url)?.headers ?? [:]
     }
 
-    /// Adds the server's custom headers to the request. A header the app already set on the request wins.
+    /// A header already set on the request wins
     static func apply(to request: inout URLRequest) {
         guard let url = request.url else { return }
         for (name, value) in forUrl(url) where request.value(forHTTPHeaderField: name) == nil {
             request.setValue(value, forHTTPHeaderField: name)
-            // A Cookie header set by the server's headers is the only cookie source for the request
+            // Keep the cookie store from replacing a custom Cookie header
             if name.lowercased() == "cookie" {
                 request.httpShouldHandleCookies = false
             }
         }
     }
 
-    /// Prepares the request for a redirect. Custom headers of the original server are dropped unless the new URL is
-    /// on that same server, and credentials are dropped when the redirect leaves the server.
+    /// Removes custom headers, and credentials when the redirect leaves the server
     static func redirected(_ request: URLRequest, from original: URLRequest?) -> URLRequest {
         var result = request
         guard let originalUrl = original?.url, let server = owningServer(for: originalUrl) else {
@@ -79,18 +76,14 @@ enum CustomHeaders {
             return result
         }
 
-        for (name, value) in server.headers {
-            let lower = name.lowercased()
-            removeHeaders(from: &result) { headerName, headerValue in
-                headerName == lower && headerValue == value
-            }
+        for (name, value) in server.headers where result.value(forHTTPHeaderField: name) == value {
+            result.setValue(nil, forHTTPHeaderField: name)
         }
 
         let staysOnServer = request.url.map { isUrl($0, onServer: server.address) } ?? false
         if !staysOnServer {
-            removeHeaders(from: &result) { headerName, _ in
-                headerName == "authorization" || headerName == "x-refresh-token"
-            }
+            result.setValue(nil, forHTTPHeaderField: "Authorization")
+            result.setValue(nil, forHTTPHeaderField: "x-refresh-token")
         }
 
         apply(to: &result)
@@ -99,33 +92,22 @@ enum CustomHeaders {
 
     // MARK: - Private
 
-    /// The saved server a URL belongs to, copied to plain values so that no Realm object leaves the pool.
+    // Returns plain values so no Realm object leaves the autoreleasepool
     private static func owningServer(for url: URL) -> (address: String, headers: [String: String])? {
         guard isHttp(url) else { return nil }
 
         return autoreleasepool { () -> (address: String, headers: [String: String])? in
-            do {
-                let realm = try Realm()
-                let activeIndex = realm.objects(ServerConnectionConfigActiveIndex.self).first?.index
-                let configs = realm.objects(ServerConnectionConfig.self).sorted(by: { $0.index < $1.index })
+            guard let realm = try? Realm() else { return nil }
+            let activeIndex = realm.objects(ServerConnectionConfigActiveIndex.self).first?.index
+            let configs = realm.objects(ServerConnectionConfig.self).sorted(by: { $0.index < $1.index })
 
-                let active = configs.filter { $0.index == activeIndex }
-                let others = configs.filter { $0.index != activeIndex }
+            let active = configs.filter { $0.index == activeIndex }
+            let others = configs.filter { $0.index != activeIndex }
 
-                for config in active + others where isUrl(url, onServer: config.address) {
-                    return (address: config.address, headers: sanitize(decode(config.customHeadersJson)))
-                }
-                return nil
-            } catch {
-                return nil
+            for config in active + others where isUrl(url, onServer: config.address) {
+                return (address: config.address, headers: sanitize(decode(config.customHeadersJson)))
             }
-        }
-    }
-
-    private static func removeHeaders(from request: inout URLRequest, where shouldRemove: (String, String) -> Bool) {
-        let names = (request.allHTTPHeaderFields ?? [:]).filter { shouldRemove($0.key.lowercased(), $0.value) }.map { $0.key }
-        for name in names {
-            request.setValue(nil, forHTTPHeaderField: name)
+            return nil
         }
     }
 
@@ -149,9 +131,5 @@ enum CustomHeaders {
     private static func port(of url: URL) -> Int {
         if let port = url.port { return port }
         return url.scheme?.lowercased() == "https" ? 443 : 80
-    }
-
-    private static func hasParentSegment(_ url: URL) -> Bool {
-        return url.path.split(separator: "/").contains("..")
     }
 }

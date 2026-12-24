@@ -54,7 +54,7 @@ class MainActivity : BridgeActivity() {
     super.onCreate(savedInstanceState)
     Log.d(tag, "onCreate")
 
-    // Serves server media (covers, ebooks) with custom headers for the WebView; keeps Capacitor's handling
+    // Proxy server media requests so custom headers can be added
     bridge.setWebViewClient(ServerMediaProxyClient(bridge))
 
     // Update the margins to handle edge-to-edge enforced in SDK 35
