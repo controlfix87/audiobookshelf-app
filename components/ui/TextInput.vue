@@ -1,6 +1,6 @@
 <template>
-  <div class="relative" :dir="ltrDir">
-    <input v-model="input" ref="input" :dir="ltrDir" :autofocus="autofocus" :type="type" :disabled="disabled" :readonly="readonly" autocorrect="off" autocapitalize="none" autocomplete="off" :placeholder="placeholder" class="py-2 w-full outline-none bg-primary disabled:text-fg-muted" :class="inputClass" @keyup="keyup" />
+  <div class="relative" :dir="inputDir">
+    <input v-model="input" ref="input" :autofocus="autofocus" :type="type" :disabled="disabled" :readonly="readonly" autocorrect="off" autocapitalize="none" autocomplete="off" :placeholder="placeholder" class="py-2 w-full outline-none bg-primary disabled:text-fg-muted" :class="inputClass" @keyup="keyup" />
     <div v-if="prependIcon" class="absolute top-0 start-0 h-full px-2 flex items-center justify-center">
       <span class="material-symbols text-lg">{{ prependIcon }}</span>
     </div>
@@ -48,7 +48,7 @@ export default {
     return {}
   },
   computed: {
-    ltrDir() {
+    inputDir() {
       return ['url', 'password', 'email'].includes(this.type) ? 'ltr' : null
     },
     input: {

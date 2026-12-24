@@ -38,7 +38,7 @@
             <span class="material-symbols rtl:-scale-x-100 text-fg-muted">arrow_back</span>
           </div>
           <h2 class="text-lg leading-7 mb-2">{{ $strings.LabelServerAddress }}</h2>
-          <ui-text-input v-model="serverConfig.address" dir="ltr" :disabled="processing || !networkConnected || !!serverConfig.id" placeholder="http://55.55.55.55:13378" type="url" class="w-full h-10" />
+          <ui-text-input v-model="serverConfig.address" :disabled="processing || !networkConnected || !!serverConfig.id" placeholder="http://55.55.55.55:13378" type="url" class="w-full h-10" />
           <ui-btn type="button" :disabled="processing" class="w-full h-10 mt-2" @click="addCustomHeaders">
             <span>{{ $strings.ButtonCustomHeaders }}</span>
             <span v-if="customHeadersCount" class="ms-2 px-2 rounded-full bg-white bg-opacity-10 text-sm">{{ customHeadersCount }}</span>

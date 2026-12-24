@@ -24,7 +24,7 @@ class WrappingMarquee {
 
     this.innerText = ''
     this.isScrolling = false
-    // true when the text reads right to left: it scrolls right and fades on the left
+    // RTL text scrolls right and fades on the left
     this.isRtl = false
 
     /** @type {NodeJS.Timeout} */
@@ -125,9 +125,7 @@ class WrappingMarquee {
     this.pEl.innerText = innerText
     this.pEl.style.transform = 'translateX(0px)'
 
-    // In an RTL page each text starts at its own start edge, so LTR text (e.g. an English title)
-    // is set LTR before measuring. The element's direction also decides the overflow side.
-    // Set on the wrapper, not the text, so the overflow stays inside the measured scroll area.
+    // Set on the wrapper before measuring, so LTR titles overflow to the right in an RTL page
     this.el.removeAttribute('dir')
     const textDirection = document.documentElement.dir === 'rtl' ? getTextDirection(innerText) : null
     if (textDirection) this.el.dir = textDirection
@@ -137,7 +135,7 @@ class WrappingMarquee {
       this.setMask(false)
       this.startTimer()
     } else {
-      // fits: keep the page direction so the title is aligned like the rest of the layout
+      // Text fits, align it with the page
       this.el.removeAttribute('dir')
       this.isRtl = false
       this.el.style.maskImage = ''
